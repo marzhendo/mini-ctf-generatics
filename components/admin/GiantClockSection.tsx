@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Timer, Radio, Pause } from 'lucide-react';
+import { Pause, Clock } from 'lucide-react';
 
 interface GiantClockSectionProps {
   secondsRemaining: number;
@@ -21,72 +21,56 @@ export function GiantClockSection({
   const isTimeUp = secondsRemaining === 0;
 
   return (
-    <section className="relative z-30 px-5 py-2.5 bg-[#090C14] border-b border-white/10 shrink-0">
+    <section className="relative z-30 px-5 py-2.5 bg-[#111827] border-b border-white/10 shrink-0">
       <div className="max-w-[1920px] mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
-        {/* Left Tournament Status */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
-            </span>
-            <span className="font-sans text-xs sm:text-sm font-semibold text-white tracking-wide">
-              Sesi Kompetisi Sedang Berlangsung
-            </span>
-          </div>
-          <span className="text-zinc-500 font-mono text-xs hidden lg:inline">
-            Auditorium Hall · 30 Menit Babak Penyisihan
-          </span>
+        <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-200">
+          <Clock className="w-4 h-4 text-[#A3EA2A]" />
+          <span>10 Soal Berurutan • Satu Kesempatan per Soal</span>
         </div>
 
-        {/* Center High-Visibility Clock */}
-        <div className="flex items-center gap-4 bg-[#0E131F] px-6 py-1.5 rounded-lg border border-cyan-500/30 shadow-md">
+        {/* High-Visibility Clock */}
+        <div className="flex items-center gap-4 bg-[#1D273B] px-6 py-1.5 rounded-xl border border-white/15 shadow-md">
           <div className="text-right hidden sm:block">
-            <div className="text-[11px] font-sans text-cyan-300 font-semibold tracking-wide">
-              Sisa Waktu Babak
+            <div className="text-xs text-[#0BC2CF] font-bold">
+              Sisa Waktu
             </div>
-            <div className="font-mono text-[10px] text-zinc-400">
-              {isPaused ? 'Dijeda oleh MC' : isLowTime ? 'Fase Menit Terakhir' : 'Waktu Standar'}
+            <div className="text-[11px] text-slate-400">
+              {isPaused ? 'Dijeda Panitia' : isLowTime ? 'Menit Terakhir' : 'Berjalan'}
             </div>
           </div>
 
           <div className="h-8 w-px bg-white/10 hidden sm:block" />
 
-          {/* Digital Numbers */}
-          <div className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-widest text-cyan-300 flex items-center gap-1 font-mono tabular-nums">
+          <div className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-widest text-white flex items-center gap-1 font-mono tabular-nums">
             <span>{formattedMins}</span>
-            <span className={`text-white ${isPaused ? '' : 'animate-pulse'}`}>:</span>
+            <span className="text-[#0BC2CF]">:</span>
             <span>{formattedSecs}</span>
           </div>
 
           <div className="hidden sm:block pl-1">
             {isPaused ? (
-              <span className="px-2.5 py-0.5 bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-xs font-semibold rounded flex items-center gap-1">
+              <span className="px-2.5 py-1 bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold rounded-lg flex items-center gap-1">
                 <Pause className="w-3 h-3 fill-current" />
                 <span>Dijeda</span>
               </span>
             ) : isTimeUp ? (
-              <span className="px-2.5 py-0.5 bg-rose-500/20 border border-rose-500/40 text-rose-300 font-mono text-xs font-semibold rounded">
+              <span className="px-2.5 py-1 bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-bold rounded-lg">
                 Waktu Habis
               </span>
             ) : isLowTime ? (
-              <span className="px-2.5 py-0.5 bg-rose-500/20 border border-rose-500/40 text-rose-300 font-mono text-xs font-semibold rounded animate-pulse">
-                Waktu Kritis
+              <span className="px-2.5 py-1 bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-bold rounded-lg">
+                Hampir Habis
               </span>
             ) : (
-              <span className="px-2.5 py-0.5 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-semibold rounded">
-                Aktif
+              <span className="px-2.5 py-1 bg-[#A3EA2A]/15 border border-[#A3EA2A]/40 text-[#A3EA2A] text-xs font-bold rounded-lg">
+                Berjalan
               </span>
             )}
           </div>
         </div>
 
-        {/* Right Broadcast Meta */}
-        <div className="hidden md:flex items-center gap-3 font-mono text-xs text-zinc-400">
-          <div className="flex items-center gap-1.5 text-zinc-300">
-            <Radio className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
-            <span>Sinkronisasi Otomatis</span>
-          </div>
+        <div className="hidden md:block text-xs text-slate-400 font-medium">
+          Diperbarui otomatis
         </div>
       </div>
     </section>

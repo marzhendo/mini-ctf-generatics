@@ -11,7 +11,7 @@ import {
   Flame,
   Magnet,
   KeyRound,
-  Terminal,
+  BookOpen,
 } from 'lucide-react';
 import { sound } from '@/lib/audio';
 
@@ -20,7 +20,7 @@ interface InfoModalProps {
   onClose: () => void;
 }
 
-type TabType = 'rules' | 'skills' | 'tips';
+type TabType = 'rules' | 'cards' | 'tips';
 
 export function InfoModal({ isOpen, onClose }: InfoModalProps) {
   const [activeTab, setActiveTab] = useState<TabType>('rules');
@@ -28,163 +28,165 @@ export function InfoModal({ isOpen, onClose }: InfoModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-[500px] bg-[#11141f] border border-white/15 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+      <div className="w-full max-w-[480px] bg-[#1D273B] border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh]">
         {/* Header */}
-        <div className="p-4 border-b border-white/10 flex items-center justify-between bg-[#161a28]">
+        <div className="p-4 border-b border-white/10 flex items-center justify-between bg-[#161E2D]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-              <Terminal className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-[#0BC2CF]/15 border border-[#0BC2CF]/30 flex items-center justify-center text-[#0BC2CF]">
+              <BookOpen className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-mono text-sm font-bold text-white tracking-wide">
-                Panduan Kompetisi // Mini CTF HMIF
+              <h3 className="text-sm font-extrabold text-white">
+                Panduan Lomba Mini CTF
               </h3>
-              <p className="font-mono text-[11px] text-slate-400">
-                Generatics 2026 • Divisi TDI HMIF
+              <p className="text-xs text-slate-400">
+                Generatics TDI HMIF
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               sound.playBeep(600, 0.03);
               onClose();
             }}
             aria-label="Tutup panduan"
-            className="w-7 h-7 flex items-center justify-center rounded-md bg-white/5 hover:bg-white/10 border border-white/10 text-slate-400 hover:text-white transition-colors"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-slate-300 active:scale-95"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex border-b border-white/10 bg-[#0d1018] p-1 gap-1">
+        {/* Tabs */}
+        <div className="flex border-b border-white/10 bg-[#111827] p-1.5 gap-1.5">
           <button
+            type="button"
             onClick={() => {
               sound.playBeep(900, 0.03);
               setActiveTab('rules');
             }}
-            className={`flex-1 py-1.5 px-3 rounded-md font-mono text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+            className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] transition-colors ${
               activeTab === 'rules'
-                ? 'bg-white/10 text-white border border-white/15 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#24314A] text-white border border-white/15'
+                : 'text-slate-400'
             }`}
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#A3EA2A]" />
             <span>Aturan Main</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               sound.playBeep(900, 0.03);
-              setActiveTab('skills');
+              setActiveTab('cards');
             }}
-            className={`flex-1 py-1.5 px-3 rounded-md font-mono text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-              activeTab === 'skills'
-                ? 'bg-white/10 text-white border border-white/15 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+            className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] transition-colors ${
+              activeTab === 'cards'
+                ? 'bg-[#24314A] text-white border border-white/15'
+                : 'text-slate-400'
             }`}
           >
             <Zap className="w-3.5 h-3.5 text-amber-400" />
-            <span>Kotak Bantuan</span>
+            <span>Kotak Bonus</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               sound.playBeep(900, 0.03);
               setActiveTab('tips');
             }}
-            className={`flex-1 py-1.5 px-3 rounded-md font-mono text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+            className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] transition-colors ${
               activeTab === 'tips'
-                ? 'bg-white/10 text-white border border-white/15 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#24314A] text-white border border-white/15'
+                : 'text-slate-400'
             }`}
           >
-            <HelpCircle className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Tips Teknis</span>
+            <HelpCircle className="w-3.5 h-3.5 text-[#0BC2CF]" />
+            <span>Tips Jawab</span>
           </button>
         </div>
 
-        {/* Tab Content */}
-        <div className="p-4 overflow-y-auto space-y-3 font-mono text-xs text-slate-300">
+        {/* Content */}
+        <div className="p-4 overflow-y-auto space-y-3 text-xs text-slate-200 leading-relaxed">
           {activeTab === 'rules' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-lg bg-white/[0.03] border border-white/10 space-y-1">
-                <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>1. Sistem One-Shot (1 Kesempatan per Soal)</span>
+              <div className="p-3.5 rounded-xl bg-[#161E2D] border border-white/10 space-y-1">
+                <div className="font-bold text-[#A3EA2A]">
+                  1. Satu Kesempatan per Soal
                 </div>
-                <p className="text-slate-400 text-[11px] leading-relaxed">
-                  Setiap level hanya bisa kamu jawab satu kali. Tidak ada percobaan ulang (anti brute-force). Pastikan jawabanmu sudah kamu cek sebelum menekan tombol submit.
+                <p className="text-slate-300">
+                  Setiap soal hanya bisa dijawab satu kali. Tidak ada percobaan ulang, jadi pastikan jawabanmu benar-benar yakin sebelum mengirim.
                 </p>
               </div>
 
-              <div className="p-3 rounded-lg bg-rose-500/[0.05] border border-rose-500/20 space-y-1">
-                <div className="flex items-center gap-1.5 text-rose-400 font-bold">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>2. Aturan Permadeath (Salah = Hangus)</span>
+              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-1">
+                <div className="flex items-center gap-1.5 text-rose-300 font-bold">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>2. Salah Tetap Lanjut</span>
                 </div>
-                <p className="text-slate-400 text-[11px] leading-relaxed">
-                  Jika jawabanmu salah, poin soal tersebut hangus (+0 poin), tetapi kamu <strong className="text-white">tetap dipaksa lanjut ke soal berikutnya</strong>. Kamu tidak akan terjebak di satu soal dan bisa langsung mengejar poin di soal selanjutnya.
+                <p className="text-slate-300">
+                  Kalau jawabanmu kurang tepat, poin soal itu bernilai nol dan kamu otomatis lanjut ke soal berikutnya supaya tidak terjebak di satu nomor.
                 </p>
               </div>
 
-              <div className="p-3 rounded-lg bg-white/[0.03] border border-white/10 space-y-1">
-                <div className="flex items-center gap-1.5 text-cyan-400 font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                  <span>3. 10 Level Bertingkat</span>
+              <div className="p-3.5 rounded-xl bg-[#161E2D] border border-white/10 space-y-1">
+                <div className="font-bold text-[#0BC2CF]">
+                  3. Bonus Jawab Beruntun
                 </div>
-                <p className="text-slate-400 text-[11px] leading-relaxed">
-                  Kompetisi terdiri dari 10 level berurutan mulai dari Base64, ASCII Binary, Caesar Cipher, Hex Dump, ROT13, Linux Permissions, Port Security, Morse Code, MD5, hingga Logika Pemrograman.
+                <p className="text-slate-300">
+                  Menjawab benar 4 kali berturut-turut memberi tambahan +25% poin, dan 5 kali ke atas memberi tambahan +50% poin.
                 </p>
               </div>
             </div>
           )}
 
-          {activeTab === 'skills' && (
-            <div className="space-y-2.5">
-              <p className="text-slate-400 text-[11px] leading-relaxed mb-2">
-                Selama sesi lomba, MC akan meluncurkan <strong className="text-white">Air Drop Kotak Bantuan</strong>. Peserta tercepat yang mengambil kotak dapat memilih 1 dari 4 tactical skill berikut:
+          {activeTab === 'cards' && (
+            <div className="space-y-3">
+              <p className="text-slate-300">
+                Di tengah pertandingan, panitia bisa menjatuhkan <strong className="text-white">Kotak Bonus</strong>. Tiga peserta tercepat yang mengetuk tombol klaim berhak memilih 1 dari 4 Kartu Aksi:
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="p-2.5 rounded-lg bg-amber-500/[0.06] border border-amber-500/25 space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="p-3 rounded-xl bg-[#161E2D] border border-amber-400/30 space-y-1">
                   <div className="flex items-center gap-1.5 text-amber-300 font-bold">
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>2X Multiplier</span>
+                    <Zap className="w-4 h-4" />
+                    <span>Poin 2x Lipat</span>
                   </div>
-                  <p className="text-slate-400 text-[10px] leading-tight">
-                    Menggandakan seluruh poin pada soal berikutnya yang berhasil kamu jawab benar.
+                  <p className="text-slate-300 text-[11px]">
+                    Menggandakan poin pada soal berikutnya jika kamu menjawab benar.
                   </p>
                 </div>
 
-                <div className="p-2.5 rounded-lg bg-cyan-500/[0.06] border border-cyan-500/25 space-y-1">
-                  <div className="flex items-center gap-1.5 text-cyan-300 font-bold">
-                    <Snowflake className="w-3.5 h-3.5" />
-                    <span>15s Cryo Freeze</span>
+                <div className="p-3 rounded-xl bg-[#161E2D] border border-[#0BC2CF]/35 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[#0BC2CF] font-bold">
+                    <Snowflake className="w-4 h-4" />
+                    <span>Bekukan 15 Detik</span>
                   </div>
-                  <p className="text-slate-400 text-[10px] leading-tight">
-                    Membekukan layar terminal rival pilihanmu selama 15 detik penuh (lockout input).
+                  <p className="text-slate-300 text-[11px]">
+                    Mengunci layar salah satu peserta lain selama 15 detik.
                   </p>
                 </div>
 
-                <div className="p-2.5 rounded-lg bg-rose-500/[0.06] border border-rose-500/25 space-y-1">
+                <div className="p-3 rounded-xl bg-[#161E2D] border border-rose-500/35 space-y-1">
                   <div className="flex items-center gap-1.5 text-rose-300 font-bold">
-                    <Flame className="w-3.5 h-3.5" />
-                    <span>EMP Drain (-100)</span>
+                    <Flame className="w-4 h-4" />
+                    <span>Kurangi 100 Poin</span>
                   </div>
-                  <p className="text-slate-400 text-[10px] leading-tight">
-                    Mengurangi 100 poin langsung dari skor operator rival yang kamu targetkan.
+                  <p className="text-slate-300 text-[11px]">
+                    Memotong 100 poin langsung dari skor peserta pilihanmu.
                   </p>
                 </div>
 
-                <div className="p-2.5 rounded-lg bg-purple-500/[0.06] border border-purple-500/25 space-y-1">
-                  <div className="flex items-center gap-1.5 text-purple-300 font-bold">
-                    <Magnet className="w-3.5 h-3.5" />
-                    <span>Point Siphon (+100)</span>
+                <div className="p-3 rounded-xl bg-[#161E2D] border border-[#A3EA2A]/35 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[#A3EA2A] font-bold">
+                    <Magnet className="w-4 h-4" />
+                    <span>Curi 100 Poin</span>
                   </div>
-                  <p className="text-slate-400 text-[10px] leading-tight">
-                    Menyedot 100 poin dari rival dan langsung menambahkannya ke total skormu.
+                  <p className="text-slate-300 text-[11px]">
+                    Mengambil 100 poin dari peserta pilihan dan menambahkannya ke skormu.
                   </p>
                 </div>
               </div>
@@ -193,25 +195,24 @@ export function InfoModal({ isOpen, onClose }: InfoModalProps) {
 
           {activeTab === 'tips' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-lg bg-white/[0.03] border border-white/10 space-y-1.5">
+              <div className="p-3.5 rounded-xl bg-[#161E2D] border border-white/10 space-y-1.5">
                 <div className="flex items-center gap-1.5 text-white font-bold">
-                  <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Shortcut &amp; Format Jawaban</span>
+                  <KeyRound className="w-4 h-4 text-amber-400" />
+                  <span>Penulisan Jawaban Isian</span>
                 </div>
-                <ul className="text-slate-400 text-[11px] space-y-1 list-disc list-inside">
-                  <li>Input jawaban bersifat <strong className="text-white">case-insensitive</strong> (huruf besar/kecil otomatis dinilai sama).</li>
-                  <li>Spasi di awal dan akhir teks otomatis dibersihkan (trimmed).</li>
-                  <li>Tekan <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white font-mono text-[10px]">Enter</kbd> untuk langsung submit jawaban.</li>
+                <ul className="text-slate-300 space-y-1 list-disc list-inside">
+                  <li>Huruf besar dan huruf kecil dianggap sama.</li>
+                  <li>Spasi berlebih di awal atau akhir teks dibersihkan otomatis.</li>
+                  <li>Pada soal pilihan ganda, ketuk kartu pilihan dulu lalu tekan Kirim Jawaban.</li>
                 </ul>
               </div>
 
-              <div className="p-3 rounded-lg bg-white/[0.03] border border-white/10 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-white font-bold">
-                  <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Rekomendasi Tools Pemecah Sandi</span>
+              <div className="p-3.5 rounded-xl bg-[#161E2D] border border-white/10 space-y-1">
+                <div className="font-bold text-[#A3EA2A]">
+                  Manfaatkan Petunjuk Soal
                 </div>
-                <p className="text-slate-400 text-[11px] leading-relaxed">
-                  Kamu diperbolehkan menggunakan terminal lokal (<code className="text-emerald-400">base64 -d</code>, <code className="text-emerald-400">md5sum</code>), browser developer tools, atau web decoder seperti CyberChef dan dCode.
+                <p className="text-slate-300">
+                  Jika ragu pada sebuah soal, buka tombol Petunjuk yang ada di bawah teks pertanyaan sebelum mengunci jawabanmu.
                 </p>
               </div>
             </div>
@@ -219,15 +220,16 @@ export function InfoModal({ isOpen, onClose }: InfoModalProps) {
         </div>
 
         {/* Footer */}
-        <div className="p-3 border-t border-white/10 bg-[#0d1018] flex justify-end">
+        <div className="p-3.5 border-t border-white/10 bg-[#161E2D]">
           <button
+            type="button"
             onClick={() => {
               sound.playBeep(700, 0.03);
               onClose();
             }}
-            className="dev-btn-secondary px-4 py-2 font-mono text-xs font-semibold"
+            className="w-full arcade-btn-slate py-2.5 px-4 text-xs"
           >
-            Mengerti &amp; Tutup
+            Mengerti, Tutup Panduan
           </button>
         </div>
       </div>

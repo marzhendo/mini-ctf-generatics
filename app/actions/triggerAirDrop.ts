@@ -2,6 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured, mockDb } from '@/lib/mockDb';
+import { requireAdminAuth } from '@/lib/adminAuth';
 
 export async function triggerAirDrop(): Promise<{
   success: boolean;
@@ -9,6 +10,10 @@ export async function triggerAirDrop(): Promise<{
   error?: string;
 }> {
   try {
+    const auth = requireAdminAuth();
+    if (!auth.authorized) {
+      return { success: false, error: auth.error };
+    }
     if (!isSupabaseConfigured()) {
       return mockDb.triggerAirDrop();
     }

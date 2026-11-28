@@ -2,15 +2,20 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { registerUser } from '@/app/actions/registerUser';
 import { InfoModal } from '@/components/landing/InfoModal';
+import { ChibiPicker } from '@/components/landing/ChibiPicker';
+import { DEFAULT_AVATAR_ID, DEFAULT_AVATAR_COLOR } from '@/lib/avatars';
 import { sound } from '@/lib/audio';
-import { Terminal, Shield, ArrowRight, BookOpen, Loader2 } from 'lucide-react';
+import { BookOpen, Loader2, Trophy, ArrowRight, ShieldCheck } from 'lucide-react';
 
 export default function LandingPage() {
   const router = useRouter();
   const [name, setName] = useState('');
+  const [avatarId, setAvatarId] = useState<string>(DEFAULT_AVATAR_ID);
+  const [avatarColor, setAvatarColor] = useState<string>(DEFAULT_AVATAR_COLOR);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -20,13 +25,13 @@ export default function LandingPage() {
     const trimmed = name.trim();
     if (!trimmed) {
       sound.playError();
-      setErrorMsg('Silakan masukkan nama atau nickname kamu terlebih dahulu.');
+      setErrorMsg('Tuliskan nama panggilanmu dulu sebelum masuk.');
       return;
     }
 
     if (trimmed.length < 2) {
       sound.playError();
-      setErrorMsg('Nama minimal terdiri dari 2 karakter.');
+      setErrorMsg('Nama panggilan minimal terdiri dari 2 huruf.');
       return;
     }
 
@@ -35,7 +40,12 @@ export default function LandingPage() {
     sound.playBeep(1000, 0.05);
 
     try {
-      const res = await registerUser(trimmed);
+      const res = await registerUser({
+        name: trimmed,
+        avatarId,
+        avatarColor,
+      });
+
       if (!res.success || !res.user) {
         sound.playError();
         setErrorMsg(res.error || 'Gagal mendaftarkan peserta.');
@@ -48,157 +58,159 @@ export default function LandingPage() {
       router.push('/lobby');
     } catch {
       sound.playError();
-      setErrorMsg('Terjadi kesalahan koneksi server.');
+      setErrorMsg('Koneksi ke server terputus. Coba lagi sebentar.');
       setIsLoading(false);
     }
   };
 
   return (
-    <main className="w-full max-w-[420px] min-h-screen mx-auto px-4 py-8 flex flex-col justify-between relative z-10 font-mono">
-      {/* Background Micro Grid */}
-      <div className="fixed inset-0 subtle-grid pointer-events-none z-0 opacity-40" />
-
-      {/* Top Header & Official Logos */}
-      <header className="relative z-10 flex items-center justify-between border-b border-white/10 pb-4">
+    <main className="w-full max-w-[460px] min-h-[100dvh] mx-auto px-4 py-5 flex flex-col justify-between bg-[#111827]">
+      {/* Top Bar: Official HMIF + TDI Brand & History Link */}
+      <header className="flex items-center justify-between border-b border-white/10 pb-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-            <Terminal className="w-4 h-4" />
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#1D273B] border border-white/10">
+            <Image
+              src="/img/assets/hmif-logo.png"
+              alt="Logo HMIF"
+              width={20}
+              height={20}
+              className="object-contain"
+            />
+            <div className="w-px h-3.5 bg-white/15" />
+            <Image
+              src="/img/assets/tdi-logo.png"
+              alt="Logo TDI"
+              width={20}
+              height={20}
+              className="object-contain"
+            />
           </div>
           <div>
-            <h1 className="text-xs font-bold text-white tracking-wider">
-              GENERATICS CTF 2026
+            <h1 className="text-sm font-extrabold text-white tracking-tight">
+              Mini CTF Generatics
             </h1>
-            <p className="text-[10px] text-slate-400">
-              TDI HMIF • Nexus of Innovation
+            <p className="text-[11px] text-slate-400">
+              TDI HMIF Purwokerto
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Image
-            src="/img/assets/hmif-logo.png"
-            alt="HMIF Logo"
-            width={24}
-            height={24}
-            className="object-contain"
-          />
-          <div className="w-px h-3 bg-white/20" />
-          <Image
-            src="/img/assets/tdi-logo.png"
-            alt="TDI Logo"
-            width={24}
-            height={24}
-            className="object-contain"
-          />
-        </div>
+        <Link
+          href="/history"
+          className="px-3 py-1.5 rounded-lg bg-[#1D273B] border border-white/15 text-xs font-bold text-amber-300 flex items-center gap-1.5 min-h-[40px] transition-colors active:scale-95"
+        >
+          <Trophy className="w-3.5 h-3.5 text-amber-400" />
+          <span>Riwayat Juara</span>
+        </Link>
       </header>
 
-      {/* Center Hero & Form Card */}
-      <section className="relative z-10 my-auto py-6 space-y-6">
-        {/* Title & Context */}
-        <div className="space-y-2 text-center">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-semibold">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>High-Stakes Survival CTF</span>
-          </div>
-
-          <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-            Uji Ketangkasan Kriptografi &amp; Logika
+      {/* Main Entry Card */}
+      <section className="my-auto py-5 space-y-5">
+        <div className="text-center space-y-1.5">
+          <h2 className="text-2xl font-extrabold text-white tracking-tight text-balance">
+            Uji Logika dan Kecepatanmu
           </h2>
-
-          <p className="text-xs text-slate-400 max-w-[340px] mx-auto leading-relaxed">
-            10 level bertingkat dengan aturan <strong className="text-slate-200">One-Shot Permadeath</strong>. Selesaikan tantangan dan rebut posisi puncak di auditorium!
+          <p className="text-sm text-slate-400 max-w-[360px] mx-auto leading-relaxed text-pretty">
+            Jawab 10 soal berurutan dengan satu kali kesempatan per soal. Pilih karaktermu dan masuk ke ruang tunggu.
           </p>
         </div>
 
-        {/* Input Form Card */}
-        <div className="dev-card p-5 space-y-4 shadow-xl">
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+        {/* Zero-Friction Single Card */}
+        <div className="dev-card p-4 sm:p-5 space-y-4 shadow-xl">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* 1. Nickname Input (16px minimum prevents iOS zoom) */}
             <div className="space-y-1.5">
-              <label htmlFor="name-input" className="block text-xs font-semibold text-slate-300">
-                Nama Peserta / Nickname:
+              <label htmlFor="name-input" className="block text-xs font-bold text-slate-200">
+                Nama Panggilan
               </label>
-              <div className="relative flex items-center">
-                <input
-                  id="name-input"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={isLoading}
-                  placeholder="Contoh: Axel, Spectre, Bagas..."
-                  maxLength={30}
-                  className="w-full bg-[#0a0d14] text-white placeholder:text-slate-500 font-mono text-xs px-3.5 py-3 rounded-md border border-white/10 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400 transition-all disabled:opacity-50"
-                  autoComplete="off"
-                  autoFocus
-                />
-              </div>
+              <input
+                id="name-input"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={isLoading}
+                placeholder="Contoh: Bagas, Nadia, Raka..."
+                maxLength={30}
+                autoComplete="off"
+                autoCorrect="off"
+                enterKeyHint="go"
+                className="w-full bg-[#111827] text-white placeholder:text-slate-500 text-base font-medium px-3.5 py-3 rounded-xl border border-white/15 focus:border-[#0BC2CF] focus:outline-none transition-colors disabled:opacity-50"
+              />
+            </div>
+
+            {/* 2. Pixel Chibi Character Selector */}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-bold text-slate-200">
+                Pilih Karakter
+              </span>
+              <ChibiPicker
+                selectedAvatarId={avatarId}
+                selectedColor={avatarColor}
+                onSelectAvatar={setAvatarId}
+                onSelectColor={setAvatarColor}
+                compact
+              />
             </div>
 
             {errorMsg && (
-              <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-md text-rose-400 text-[11px] leading-snug">
+              <div className="p-3 bg-rose-500/15 border border-rose-500/40 rounded-xl text-rose-200 text-xs font-medium">
                 {errorMsg}
               </div>
             )}
 
+            {/* 3. Tactile 3D-Lipped Submit Button */}
             <button
               type="submit"
               disabled={isLoading || !name.trim()}
-              className="w-full dev-btn-primary py-3 px-4 font-mono text-xs flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shadow-md"
+              className="w-full arcade-btn-lime py-3 px-4 text-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-black" />
-                  <span>Mendaftarkan Peserta...</span>
+                  <Loader2 className="w-4 h-4 animate-spin text-[#111827]" />
+                  <span>Menyiapkan Ruang Tunggu...</span>
                 </>
               ) : (
                 <>
-                  <span>Mulai Kompetisi</span>
+                  <span>Masuk Ruang Tunggu</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
           </form>
 
-          {/* Secondary Action: Rulebook */}
-          <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+          {/* Secondary Row: Guide & Rules */}
+          <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
                 sound.playBeep(900, 0.04);
                 setIsModalOpen(true);
               }}
-              className="text-[11px] text-slate-400 hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
+              className="text-xs font-semibold text-[#0BC2CF] flex items-center gap-1.5 py-1.5 px-2 rounded-lg transition-colors"
             >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Baca Panduan &amp; Aturan Lomba</span>
+              <BookOpen className="w-4 h-4" />
+              <span>Cara Main &amp; Aturan</span>
             </button>
 
-            <span className="text-[10px] text-slate-500 font-mono">
-              [↵ Enter]
+            <span className="text-[11px] text-slate-400">
+              10 Soal • 1 Kesempatan/Soal
             </span>
           </div>
-        </div>
-
-        {/* Live Event Specs Pill */}
-        <div className="flex items-center justify-center gap-3 text-[10px] text-slate-400">
-          <span className="flex items-center gap-1">
-            <Shield className="w-3 h-3 text-emerald-400" />
-            10 Level Bertingkat
-          </span>
-          <span>•</span>
-          <span>Sistem Permadeath</span>
-          <span>•</span>
-          <span>Air Drop Battle</span>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="relative z-10 pt-4 border-t border-white/10 text-center text-[10px] text-slate-500 space-y-1">
-        <p>© 2026 Himpunan Mahasiswa Teknik Informatika (HMIF)</p>
-        <p className="text-slate-600">Diselenggarakan oleh Divisi Teknologi, Desain, &amp; Inovasi (TDI)</p>
+      <footer className="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-500">
+        <span>HMIF • Divisi TDI</span>
+        <Link
+          href="/admin/manage"
+          className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-200 py-1 px-2 rounded"
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>Panel Panitia</span>
+        </Link>
       </footer>
 
-      {/* 3-Tab Guide Modal */}
       <InfoModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
     </main>
   );

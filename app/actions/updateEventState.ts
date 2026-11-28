@@ -3,6 +3,7 @@
 import { EventState } from '@/lib/types';
 import { isSupabaseConfigured, mockDb } from '@/lib/mockDb';
 import { createAdminClient } from '@/lib/supabase/server';
+import { requireAdminAuth } from '@/lib/adminAuth';
 
 interface UpdateEventParams {
   status?: EventState['status'];
@@ -16,6 +17,10 @@ export async function updateEventState(params: UpdateEventParams): Promise<{
   error?: string;
 }> {
   try {
+    const auth = requireAdminAuth();
+    if (!auth.authorized) {
+      return { success: false, error: auth.error };
+    }
     const isStarting = params.status === 'RUNNING';
     const isStopping = params.status === 'STOPPED';
 

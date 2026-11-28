@@ -28,6 +28,8 @@ export interface User {
   name: string;
   score: number;
   current_level: number;
+  avatar_id?: string;
+  avatar_color?: string;
   current_streak?: number;
   frozen_until?: string | null;
   has_double_points?: boolean;
@@ -103,8 +105,32 @@ export interface RivalUser {
   name: string;
   score: number;
   current_level: number;
+  avatar_id?: string;
+  avatar_color?: string;
   rank: number;
   is_frozen: boolean;
+}
+
+export interface ArchivedStanding {
+  rank: number;
+  name: string;
+  avatar_id: string;
+  avatar_color: string;
+  score: number;
+  correct_count: number;
+  wrong_count: number;
+  finished: boolean;
+}
+
+export interface MatchArchive {
+  id: string;
+  event_title: string;
+  event_date: string;
+  duration_minutes: number;
+  total_participants: number;
+  standings: ArchivedStanding[];
+  is_manual?: boolean;
+  created_at: string;
 }
 
 export interface DeploySkillResult {

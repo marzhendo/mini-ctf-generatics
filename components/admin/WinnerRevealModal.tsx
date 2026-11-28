@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { Trophy, Star, X, Medal } from 'lucide-react';
 import { LeaderboardUser } from '@/lib/types';
+import { ChibiAvatar } from '@/components/ui/ChibiAvatar';
 
 interface WinnerRevealModalProps {
   isOpen: boolean;
@@ -22,80 +24,107 @@ export function WinnerRevealModal({
   const third = topUsers[2] || null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="w-full max-w-[680px] dev-card bg-[#0D111A] border-amber-400/40 rounded-xl p-6 relative text-center space-y-6 shadow-2xl">
-        {/* Close Button */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
+      <div className="w-full max-w-[700px] dev-card bg-[#1D273B] border-amber-400/40 rounded-2xl p-6 relative text-center space-y-6 shadow-2xl">
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-md bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
+          aria-label="Tutup pengumuman"
+          className="absolute top-4 right-4 w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 text-slate-300 hover:text-white"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Header */}
         <div>
-          <div className="flex items-center justify-center gap-2 text-amber-400 font-sans text-xs font-semibold uppercase tracking-wider">
+          <div className="flex items-center justify-center gap-2 text-amber-300 text-xs font-extrabold">
             <Trophy className="w-4 h-4" />
-            <span>Pengumuman Pemenang Resmi</span>
+            <span>Pengumuman Pemenang</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
-            Juara Mini CTF Generatics 2026
+            Juara Mini CTF Generatics
           </h2>
-          <p className="font-sans text-xs text-zinc-400 mt-1">
-            Himpunan Mahasiswa Informatika (HMIF) · Tim Daya Inovasi (TDI)
+          <p className="text-xs text-slate-400 mt-1">
+            Himpunan Mahasiswa Informatika (HMIF) • Divisi TDI
           </p>
         </div>
 
-        {/* 3 Column Podium */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end pt-2">
-          {/* 2nd Place */}
-          <div className="p-4 rounded-lg bg-[#0F1420] border border-slate-400/30 text-center space-y-2 order-2 sm:order-1">
-            <Medal className="w-8 h-8 text-slate-300 mx-auto" />
-            <div className="text-xs font-bold text-slate-300 uppercase">Juara 2</div>
+          {/* Juara 2 */}
+          <div className="p-4 rounded-xl bg-[#161E2D] border border-slate-300/30 text-center space-y-2.5 order-2 sm:order-1">
+            <div className="flex justify-center">
+              {second ? (
+                <ChibiAvatar avatarId={second.avatar_id} bgColor={second.avatar_color} size={56} />
+              ) : (
+                <Medal className="w-9 h-9 text-slate-300" />
+              )}
+            </div>
+            <div className="text-xs font-extrabold text-slate-300">Juara 2</div>
             <div className="text-base text-white font-bold truncate">
               {second ? second.name : 'Belum Ada'}
             </div>
-            <div className="font-mono text-xl text-slate-200 font-extrabold tabular-nums">
-              {second ? second.score.toLocaleString() : '0'} <span className="text-xs font-sans text-zinc-500 font-normal">Poin</span>
+            <div className="font-mono text-xl text-slate-100 font-extrabold tabular-nums">
+              {second ? second.score.toLocaleString() : '0'}{' '}
+              <span className="text-xs font-sans text-slate-400 font-normal">Poin</span>
             </div>
           </div>
 
-          {/* 1st Place (Center Champion) */}
-          <div className="p-5 rounded-lg bg-[#141A28] border-2 border-amber-400 text-center space-y-2 order-1 sm:order-2 sm:scale-105 shadow-xl ring-1 ring-amber-400/30">
-            <Trophy className="w-10 h-10 text-amber-400 mx-auto" />
-            <div className="flex items-center justify-center gap-1 text-amber-300 text-xs font-extrabold uppercase">
+          {/* Juara 1 */}
+          <div className="p-5 rounded-xl bg-[#24314A] border-2 border-amber-400 text-center space-y-2.5 order-1 sm:order-2 sm:scale-105 shadow-xl">
+            <div className="flex justify-center">
+              {first ? (
+                <ChibiAvatar avatarId={first.avatar_id} bgColor={first.avatar_color} size={68} animateHop />
+              ) : (
+                <Trophy className="w-10 h-10 text-amber-400" />
+              )}
+            </div>
+            <div className="flex items-center justify-center gap-1 text-amber-300 text-xs font-extrabold">
               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-              <span>Juara 1 (Utama)</span>
+              <span>Juara 1</span>
               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
             </div>
             <div className="text-xl text-white font-extrabold truncate">
               {first ? first.name : 'Belum Ada'}
             </div>
-            <div className="font-mono text-3xl text-amber-400 font-black tabular-nums">
-              {first ? first.score.toLocaleString() : '0'} <span className="text-sm font-sans text-zinc-400 font-normal">Poin</span>
+            <div className="font-mono text-3xl text-amber-300 font-black tabular-nums">
+              {first ? first.score.toLocaleString() : '0'}{' '}
+              <span className="text-sm font-sans text-slate-300 font-normal">Poin</span>
             </div>
           </div>
 
-          {/* 3rd Place */}
-          <div className="p-4 rounded-lg bg-[#0F1420] border border-amber-700/40 text-center space-y-2 order-3">
-            <Medal className="w-8 h-8 text-amber-500 mx-auto" />
-            <div className="text-xs font-bold text-amber-500 uppercase">Juara 3</div>
+          {/* Juara 3 */}
+          <div className="p-4 rounded-xl bg-[#161E2D] border border-amber-600/40 text-center space-y-2.5 order-3">
+            <div className="flex justify-center">
+              {third ? (
+                <ChibiAvatar avatarId={third.avatar_id} bgColor={third.avatar_color} size={56} />
+              ) : (
+                <Medal className="w-9 h-9 text-amber-500" />
+              )}
+            </div>
+            <div className="text-xs font-extrabold text-amber-400">Juara 3</div>
             <div className="text-base text-white font-bold truncate">
               {third ? third.name : 'Belum Ada'}
             </div>
-            <div className="font-mono text-xl text-amber-400/90 font-extrabold tabular-nums">
-              {third ? third.score.toLocaleString() : '0'} <span className="text-xs font-sans text-zinc-500 font-normal">Poin</span>
+            <div className="font-mono text-xl text-amber-300 font-extrabold tabular-nums">
+              {third ? third.score.toLocaleString() : '0'}{' '}
+              <span className="text-xs font-sans text-slate-400 font-normal">Poin</span>
             </div>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="pt-2">
-          <button
-            onClick={onClose}
-            className="w-full dev-btn-primary py-3 rounded-lg font-sans text-sm font-semibold transition-transform active:scale-[0.99]"
+        <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
+          <Link
+            href="/history"
+            className="flex-1 arcade-btn-teal py-3 px-4 text-sm flex items-center justify-center gap-2"
           >
-            Tutup &amp; Kembali ke Layar Utama
+            <Trophy className="w-4 h-4" />
+            <span>Buka Halaman Riwayat Juara</span>
+          </Link>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 arcade-btn-lime py-3 px-4 text-sm"
+          >
+            Kembali ke Layar Panggung
           </button>
         </div>
       </div>

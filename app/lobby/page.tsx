@@ -7,17 +7,23 @@ import { createClient } from '@/lib/supabase/client';
 import { User, LeaderboardUser } from '@/lib/types';
 import { getEventState } from '@/app/actions/getEventState';
 import { getLeaderboard } from '@/app/actions/getLeaderboard';
+import {
+  updateParticipantAvatar,
+  verifyParticipantSession,
+} from '@/app/actions/participantSession';
+import { ChibiAvatar } from '@/components/ui/ChibiAvatar';
+import { ChibiPicker } from '@/components/landing/ChibiPicker';
+import { DEFAULT_AVATAR_ID, DEFAULT_AVATAR_COLOR, getChibiPreset } from '@/lib/avatars';
 import { sound } from '@/lib/audio';
 import {
   Clock,
   Users,
   ShieldAlert,
   Zap,
-  Sparkles,
   Loader2,
-  CheckCircle2,
   Flame,
-  Radio,
+  Palette,
+  Check,
 } from 'lucide-react';
 
 export default function LobbyPage() {
@@ -25,6 +31,10 @@ export default function LobbyPage() {
   const [user, setUser] = useState<User | null>(null);
   const [participants, setParticipants] = useState<LeaderboardUser[]>([]);
   const [isEventStarting, setIsEventStarting] = useState(false);
+  const [isEditingAvatar, setIsEditingAvatar] = useState(false);
+  const [draftAvatarId, setDraftAvatarId] = useState<string>(DEFAULT_AVATAR_ID);
+  const [draftColor, setDraftColor] = useState<string>(DEFAULT_AVATAR_COLOR);
+  const [isSavingAvatar, setIsSavingAvatar] = useState(false);
 
   // 1. Session verification & initial status check
   useEffect(() => {
@@ -34,25 +44,44 @@ export default function LobbyPage() {
       return;
     }
 
+    let parsedUser: User;
     try {
-      const parsedUser = JSON.parse(savedUserJson) as User;
+      parsedUser = JSON.parse(savedUserJson) as User;
       setUser(parsedUser);
+      setDraftAvatarId(parsedUser.avatar_id || DEFAULT_AVATAR_ID);
+      setDraftColor(parsedUser.avatar_color || DEFAULT_AVATAR_COLOR);
     } catch {
       localStorage.removeItem('nexus_user');
       router.replace('/');
       return;
     }
 
-    // Check if event is already RUNNING
     async function checkState() {
-      const res = await getEventState();
-      if (res.success && res.state.status === 'RUNNING') {
+      const [sessionRes, stateRes, lbRes] = await Promise.all([
+        verifyParticipantSession(parsedUser.id),
+        getEventState(),
+        getLeaderboard(),
+      ]);
+
+      // If participant record was removed by a reset, return to landing cleanly
+      if (!sessionRes.exists) {
+        localStorage.removeItem('nexus_user');
+        router.replace('/');
+        return;
+      }
+
+      if (sessionRes.user) {
+        setUser(sessionRes.user);
+        setDraftAvatarId(sessionRes.user.avatar_id || DEFAULT_AVATAR_ID);
+        setDraftColor(sessionRes.user.avatar_color || DEFAULT_AVATAR_COLOR);
+        localStorage.setItem('nexus_user', JSON.stringify(sessionRes.user));
+      }
+
+      if (stateRes.success && stateRes.state.status === 'RUNNING') {
         router.replace('/arena');
         return;
       }
 
-      // Fetch participants currently standby
-      const lbRes = await getLeaderboard();
       if (lbRes.success && lbRes.users) {
         setParticipants(lbRes.users);
       }
@@ -61,7 +90,7 @@ export default function LobbyPage() {
     checkState();
   }, [router]);
 
-  // 2. Realtime listener for EVENT_STARTED broadcast
+  // 2. Realtime listener for EVENT_STARTED & participant updates
   useEffect(() => {
     const supabase = createClient();
 
@@ -72,7 +101,7 @@ export default function LobbyPage() {
         setIsEventStarting(true);
         setTimeout(() => {
           router.replace('/arena');
-        }, 100);
+        }, 120);
       })
       .on('broadcast', { event: 'TOURNAMENT_RESET' }, ({ payload }) => {
         if (payload?.mode === 'ALL_USERS') {
@@ -82,14 +111,12 @@ export default function LobbyPage() {
       })
       .subscribe();
 
-    // Polling fallback every 3 seconds in case broadcast is missed
     const pollInterval = setInterval(async () => {
-      const res = await getEventState();
+      const [res, lbRes] = await Promise.all([getEventState(), getLeaderboard()]);
       if (res.success && res.state.status === 'RUNNING') {
         router.replace('/arena');
+        return;
       }
-
-      const lbRes = await getLeaderboard();
       if (lbRes.success && lbRes.users) {
         setParticipants(lbRes.users);
       }
@@ -101,137 +128,217 @@ export default function LobbyPage() {
     };
   }, [router]);
 
-  return (
-    <main className="w-full max-w-[440px] min-h-screen mx-auto px-4 py-6 flex flex-col justify-between relative z-10 font-mono">
-      {/* Background Subtle Grid */}
-      <div className="fixed inset-0 subtle-grid pointer-events-none z-0 opacity-40" />
+  const handleSaveAvatar = async () => {
+    if (!user?.id || isSavingAvatar) return;
+    setIsSavingAvatar(true);
+    sound.playBeep(1000, 0.04);
 
-      {/* Top Header */}
-      <header className="relative z-10 flex items-center justify-between border-b border-white/10 pb-3">
+    const res = await updateParticipantAvatar(user.id, draftAvatarId, draftColor);
+    if (res.success && res.user) {
+      setUser(res.user);
+      localStorage.setItem('nexus_user', JSON.stringify(res.user));
+      setParticipants((prev) =>
+        prev.map((p) =>
+          p.id === user.id
+            ? { ...p, avatar_id: res.user!.avatar_id, avatar_color: res.user!.avatar_color }
+            : p
+        )
+      );
+      setIsEditingAvatar(false);
+      sound.playSuccess();
+    }
+    setIsSavingAvatar(false);
+  };
+
+  const myPreset = getChibiPreset(user?.avatar_id);
+
+  return (
+    <main className="w-full max-w-[460px] min-h-[100dvh] mx-auto px-4 py-5 flex flex-col justify-between bg-[#111827]">
+      {/* Top Bar */}
+      <header className="flex items-center justify-between border-b border-white/10 pb-3">
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#0A101D] border border-cyan-500/30 text-cyan-300 text-xs font-semibold">
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#1D273B] border border-white/10">
             <Image
               src="/img/assets/hmif-logo.png"
-              alt="HMIF Logo"
-              width={16}
-              height={16}
+              alt="Logo HMIF"
+              width={18}
+              height={18}
               className="object-contain"
             />
-            <span>HMIF</span>
-          </div>
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#0A1814] border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+            <div className="w-px h-3 bg-white/15" />
             <Image
               src="/img/assets/tdi-logo.png"
-              alt="TDI Logo"
-              width={16}
-              height={16}
+              alt="Logo TDI"
+              width={18}
+              height={18}
               className="object-contain"
             />
-            <span>TDI</span>
           </div>
+          <span className="text-xs font-bold text-white">Mini CTF Generatics</span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-          <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-          <span>Lobby Standby</span>
-        </div>
+        <span className="px-2.5 py-1 rounded-lg bg-[#1D273B] border border-white/10 text-xs font-semibold text-[#0BC2CF]">
+          Ruang Tunggu
+        </span>
       </header>
 
-      {/* Main Content Area */}
-      <section className="relative z-10 my-auto py-5 space-y-4">
-        {/* Waiting Card */}
-        <div className="dev-card bg-[#0D111A] border-amber-500/30 p-5 text-center space-y-3.5 shadow-2xl relative">
-          <div className="relative mx-auto w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-            {isEventStarting ? (
-              <Loader2 className="w-7 h-7 animate-spin text-emerald-400" />
-            ) : (
-              <Clock className="w-7 h-7 text-amber-400 animate-pulse" />
-            )}
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-          </div>
-
-          <div>
-            <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold mb-1">
-              <span>{isEventStarting ? 'Memasuki Arena...' : 'Ruang Tunggu Peserta'}</span>
+      {/* Main Content */}
+      <section className="my-auto py-4 space-y-4">
+        {/* Waiting Status & Personal Chibi Card */}
+        <div className="dev-card p-5 space-y-4 shadow-xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <ChibiAvatar
+                avatarId={user?.avatar_id}
+                bgColor={user?.avatar_color}
+                size={60}
+                animateHop
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#A3EA2A]">
+                  Siap Bertanding
+                </div>
+                <h2 className="text-lg font-extrabold text-white truncate">
+                  {user?.name || 'Peserta'}
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Karakter: {myPreset.name}
+                </p>
+              </div>
             </div>
-            <h2 className="text-lg font-bold text-white tracking-tight">
-              {isEventStarting ? 'Pertandingan Dimulai!' : 'Menunggu Panitia Memulai...'}
-            </h2>
-            <p className="text-xs text-zinc-400 mt-1 leading-relaxed font-sans">
-              Hai <strong className="text-white">{user?.name}</strong>! Tetap berada di halaman ini. Begitu panitia menekan tombol mulai di panggung, layarmu akan langsung otomatis berpindah ke arena pengerjaan.
-            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                sound.playBeep(900, 0.04);
+                setIsEditingAvatar((prev) => !prev);
+              }}
+              className="px-3 py-2 rounded-xl bg-[#161E2D] border border-white/15 text-xs font-bold text-slate-200 flex items-center gap-1.5 min-h-[40px] active:scale-95 shrink-0"
+            >
+              <Palette className="w-3.5 h-3.5 text-[#0BC2CF]" />
+              <span>{isEditingAvatar ? 'Tutup' : 'Ganti'}</span>
+            </button>
           </div>
 
-          {/* Realtime Standby Counter */}
-          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs font-mono text-zinc-400">
-            <span className="flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Peserta Standby:</span>
+          {isEditingAvatar && (
+            <div className="pt-3 border-t border-white/10 space-y-3">
+              <ChibiPicker
+                selectedAvatarId={draftAvatarId}
+                selectedColor={draftColor}
+                onSelectAvatar={setDraftAvatarId}
+                onSelectColor={setDraftColor}
+                compact
+              />
+              <button
+                type="button"
+                onClick={handleSaveAvatar}
+                disabled={isSavingAvatar}
+                className="w-full arcade-btn-teal py-2.5 px-4 text-xs flex items-center justify-center gap-1.5"
+              >
+                {isSavingAvatar ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Check className="w-4 h-4" />
+                )}
+                <span>Simpan Karakter Baru</span>
+              </button>
+            </div>
+          )}
+
+          {/* Live Status Banner */}
+          <div className="p-3.5 rounded-xl bg-[#161E2D] border border-white/10 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+              {isEventStarting ? (
+                <Loader2 className="w-5 h-5 animate-spin text-[#A3EA2A]" />
+              ) : (
+                <Clock className="w-5 h-5 text-amber-400" />
+              )}
+            </div>
+            <div>
+              <div className="text-sm font-bold text-white">
+                {isEventStarting ? 'Pertandingan Dimulai!' : 'Menunggu Panitia Memulai'}
+              </div>
+              <p className="text-xs text-slate-400 leading-snug">
+                Jangan tutup halaman ini. Layarmu akan langsung berpindah ke soal pertama saat lomba dimulai.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Gathering Avatar Room (ZEP / Blooket style) */}
+        <div className="dev-card bg-[#161E2D] p-4 space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-white flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-[#0BC2CF]" />
+              <span>Peserta di Ruang Tunggu</span>
             </span>
-            <span className="text-cyan-300 font-bold tabular-nums">
+            <span className="font-mono font-bold text-[#A3EA2A] tabular-nums">
               {participants.length} Orang
             </span>
           </div>
-        </div>
 
-        {/* Live Standby Participant Pills */}
-        <div className="dev-card bg-[#0A0D15] p-3 space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-            <span>DAFTAR PESERTA DI RUANG TUNGGU</span>
-            <span className="text-emerald-400 font-semibold">● Terhubung</span>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto pr-1">
             {participants.length === 0 ? (
-              <span className="text-xs text-zinc-500 py-1">Memuat daftar peserta...</span>
+              <span className="col-span-full text-xs text-slate-400 py-2">
+                Memuat daftar peserta...
+              </span>
             ) : (
-              participants.map((p) => {
+              participants.map((p, idx) => {
                 const isMe = p.id === user?.id;
                 return (
-                  <span
+                  <div
                     key={p.id}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1 transition-all ${
+                    className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 text-center ${
                       isMe
-                        ? 'bg-cyan-500/20 border border-cyan-400 text-cyan-200'
-                        : 'bg-white/5 border border-white/10 text-zinc-300'
+                        ? 'bg-[#24314A] border-[#0BC2CF]'
+                        : 'bg-[#111827] border-white/10'
                     }`}
                   >
-                    <CheckCircle2 className={`w-3 h-3 ${isMe ? 'text-cyan-400' : 'text-zinc-500'}`} />
-                    <span className="truncate max-w-[120px]">{p.name}</span>
-                    {isMe && <span className="text-[9px] text-cyan-400 font-bold">(Kamu)</span>}
-                  </span>
+                    <div style={{ animationDelay: `${(idx % 4) * 200}ms` }}>
+                      <ChibiAvatar
+                        avatarId={p.avatar_id}
+                        bgColor={p.avatar_color}
+                        size={40}
+                        animateHop
+                      />
+                    </div>
+                    <span className="text-[11px] font-semibold text-white truncate w-full">
+                      {p.name}
+                    </span>
+                    {isMe && (
+                      <span className="text-[10px] font-bold text-[#0BC2CF] leading-none">
+                        Kamu
+                      </span>
+                    )}
+                  </div>
                 );
               })
             )}
           </div>
         </div>
 
-        {/* Tactical Rules Briefing */}
-        <div className="dev-card bg-[#0A0D15] p-3.5 space-y-2 text-xs font-sans text-zinc-300">
-          <div className="font-semibold text-white flex items-center gap-1.5 text-xs">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>Pengingat Singkat Aturan:</span>
-          </div>
-          <ul className="space-y-1.5 text-[11px] text-zinc-400 leading-snug">
-            <li className="flex items-start gap-1.5">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-              <span><strong>One-Shot Attempt:</strong> Setiap level hanya bisa dijawab 1 kali. Jika salah, level hangus dan lanjut ke soal berikutnya.</span>
+        {/* Brief Rules Reminder */}
+        <div className="dev-card bg-[#161E2D] p-3.5 space-y-2 text-xs text-slate-300">
+          <div className="font-bold text-white">Pengingat Singkat</div>
+          <ul className="space-y-1.5 text-slate-300">
+            <li className="flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>Setiap soal cuma bisa dijawab 1 kali. Salah berarti poin soal itu nol dan langsung lanjut ke soal berikutnya.</span>
             </li>
-            <li className="flex items-start gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-rose-400 flex-shrink-0 mt-0.5" />
-              <span><strong>Streak Bonus:</strong> Jawab benar &gt;3 soal berturut-turut untuk bonus skor +25% di streak 4 dan +50% di streak 5+!</span>
+            <li className="flex items-start gap-2">
+              <Flame className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <span>Jawab benar 4 kali beruntun untuk bonus +25%, dan 5 kali ke atas untuk bonus +50%.</span>
             </li>
-            <li className="flex items-start gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0 mt-0.5" />
-              <span><strong>Air Drop:</strong> Kotak bantuan muncul di tengah babak dengan jendela klaim cepat 5 detik.</span>
+            <li className="flex items-start gap-2">
+              <Zap className="w-4 h-4 text-[#0BC2CF] shrink-0 mt-0.5" />
+              <span>Jika Kotak Bonus muncul di layar, segera ketuk untuk merebut Kartu Aksi.</span>
             </li>
           </ul>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="relative z-10 pt-3 border-t border-white/10 text-center text-[10px] text-zinc-500">
-        <p>Mini CTF Generatics 2026 • TDI HMIF</p>
+      <footer className="pt-3 border-t border-white/10 text-center text-[11px] text-slate-500">
+        Mini CTF Generatics • TDI HMIF
       </footer>
     </main>
   );

@@ -4,6 +4,8 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { LeaderboardUser } from '@/lib/types';
 import { isSupabaseConfigured, mockDb } from '@/lib/mockDb';
 
+import { DEFAULT_AVATAR_ID, DEFAULT_AVATAR_COLOR } from '@/lib/avatars';
+
 export async function getLeaderboard(): Promise<{ success: boolean; users: LeaderboardUser[]; error?: string }> {
   try {
     if (!isSupabaseConfigured()) {
@@ -18,7 +20,7 @@ export async function getLeaderboard(): Promise<{ success: boolean; users: Leade
     // 1. Fetch all users sorted by score DESC, then created_at ASC (speed tiebreaker)
     const { data: usersData, error: userError } = await supabase
       .from('users')
-      .select('id, name, score, current_level, frozen_until, has_double_points, created_at')
+      .select('*')
       .order('score', { ascending: false })
       .order('created_at', { ascending: true });
 
@@ -26,7 +28,7 @@ export async function getLeaderboard(): Promise<{ success: boolean; users: Leade
       return { success: false, users: [], error: 'Gagal mengambil data peserta.' };
     }
 
-    // 2. Fetch all submissions to build node progress matrices
+    // 2. Fetch all submissions to build challenge progress matrices
     const { data: submissionsData } = await supabase
       .from('submissions')
       .select('user_id, challenge_level, is_correct');
@@ -46,14 +48,14 @@ export async function getLeaderboard(): Promise<{ success: boolean; users: Leade
       const isFrozen = frozenTime > now;
       const frozenSecondsRemaining = isFrozen ? Math.ceil((frozenTime - now) / 1000) : 0;
 
-      let statusText = `HACKING N${u.current_level < 10 ? `0${u.current_level}` : u.current_level}`;
+      let statusText = `Soal ${u.current_level < 10 ? `0${u.current_level}` : u.current_level}`;
       if (isFinished) {
-        statusText = 'FINISHED (10/10)';
+        statusText = 'Selesai (10/10)';
       } else if (isFrozen) {
-        statusText = `FROZEN ${frozenSecondsRemaining}s`;
+        statusText = `Beku ${frozenSecondsRemaining} dtk`;
       }
 
-      // Build 10-node boolean matrix
+      // Build 10-challenge boolean matrix
       const userSubMap = userSubmissionMap.get(u.id);
       const nodeMatrix: boolean[] = [];
       let streak = 0;
@@ -75,6 +77,8 @@ export async function getLeaderboard(): Promise<{ success: boolean; users: Leade
         name: u.name,
         score: u.score ?? 0,
         current_level: u.current_level ?? 1,
+        avatar_id: u.avatar_id || DEFAULT_AVATAR_ID,
+        avatar_color: u.avatar_color || DEFAULT_AVATAR_COLOR,
         frozen_until: u.frozen_until,
         has_double_points: u.has_double_points,
         created_at: u.created_at,

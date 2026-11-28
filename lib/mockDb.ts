@@ -11,7 +11,10 @@ import {
   QuestionAnalysisItem,
   ParticipantSubmissionDetail,
   PendingParticipantDetail,
+  MatchArchive,
+  ArchivedStanding,
 } from './types';
+import { DEFAULT_AVATAR_ID, DEFAULT_AVATAR_COLOR } from './avatars';
 
 export function isSupabaseConfigured(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -175,6 +178,7 @@ interface MockDatabaseState {
   battleEvents: BattleEvent[];
   challenges: ChallengeWithAnswer[];
   eventState: EventState;
+  matchArchives: MatchArchive[];
 }
 
 declare global {
@@ -186,41 +190,51 @@ function getInitialState(): MockDatabaseState {
   const users: User[] = [
     {
       id: 'usr-axel99-mock',
-      name: 'AXEL_99',
+      name: 'Bagas',
       score: 1750,
       current_level: 9,
+      avatar_id: 'robot-mini',
+      avatar_color: '#0BC2CF',
       current_streak: 3,
       created_at: new Date(Date.now() - 3600000).toISOString(),
     },
     {
       id: 'usr-ghostx-mock',
-      name: 'GHOST_X',
+      name: 'Nadia',
       score: 1600,
       current_level: 11,
+      avatar_id: 'kucing-hoodie',
+      avatar_color: '#A3EA2A',
       current_streak: 5,
       created_at: new Date(Date.now() - 3500000).toISOString(),
     },
     {
       id: 'usr-devzero-mock',
-      name: 'DEV_ZERO',
+      name: 'Rafi',
       score: 1450,
       current_level: 8,
+      avatar_id: 'rubah-piksel',
+      avatar_color: '#F59E0B',
       current_streak: 1,
       created_at: new Date(Date.now() - 3400000).toISOString(),
     },
     {
       id: 'usr-cyberninja-mock',
-      name: 'CYBER_NINJA',
+      name: 'Farhan',
       score: 1300,
       current_level: 8,
+      avatar_id: 'ninja-sinyal',
+      avatar_color: '#38BDF8',
       current_streak: 0,
       created_at: new Date(Date.now() - 3300000).toISOString(),
     },
     {
       id: 'usr-sarah-mock',
-      name: 'SARAH',
+      name: 'Sarah',
       score: 1050,
       current_level: 6,
+      avatar_id: 'bebek-koding',
+      avatar_color: '#FB7185',
       current_streak: 2,
       created_at: new Date(Date.now() - 3200000).toISOString(),
     },
@@ -279,7 +293,9 @@ function getInitialState(): MockDatabaseState {
     updated_at: new Date().toISOString(),
   };
 
-  return { users, submissions, battleEvents, challenges, eventState };
+  const matchArchives: MatchArchive[] = [];
+
+  return { users, submissions, battleEvents, challenges, eventState, matchArchives };
 }
 
 export function getMockDb(): MockDatabaseState {
@@ -321,8 +337,60 @@ export const mockDb = {
     return db.eventState;
   },
 
-  resetTournament(mode: 'ALL_USERS' | 'SCORES_ONLY') {
+  buildArchiveSnapshot(eventTitle?: string): MatchArchive | null {
     const db = getMockDb();
+    if (db.users.length === 0) return null;
+
+    const leaderboard = this.getLeaderboard();
+    const standings: ArchivedStanding[] = leaderboard.map((u, idx) => {
+      const userSubs = db.submissions.filter((s) => s.user_id === u.id);
+      const correctCount = userSubs.filter((s) => s.is_correct).length;
+      const wrongCount = userSubs.filter((s) => !s.is_correct).length;
+
+      return {
+        rank: u.rank || idx + 1,
+        name: u.name,
+        avatar_id: u.avatar_id || DEFAULT_AVATAR_ID,
+        avatar_color: u.avatar_color || DEFAULT_AVATAR_COLOR,
+        score: u.score,
+        correct_count: correctCount,
+        wrong_count: wrongCount,
+        finished: u.current_level > 10,
+      };
+    });
+
+    const archive: MatchArchive = {
+      id: `arch-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      event_title:
+        (eventTitle || '').trim() ||
+        `Mini CTF Generatics • ${new Date().toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })}`,
+      event_date: new Date().toISOString(),
+      duration_minutes: db.eventState.duration_minutes || 30,
+      total_participants: standings.length,
+      standings,
+      is_manual: false,
+      created_at: new Date().toISOString(),
+    };
+
+    db.matchArchives.unshift(archive);
+    return archive;
+  },
+
+  resetTournament(
+    mode: 'ALL_USERS' | 'SCORES_ONLY',
+    options?: { skipArchive?: boolean; eventTitle?: string }
+  ) {
+    const db = getMockDb();
+    let archived: MatchArchive | null = null;
+
+    if (!options?.skipArchive && db.users.length > 0) {
+      archived = this.buildArchiveSnapshot(options?.eventTitle);
+    }
+
     if (mode === 'ALL_USERS') {
       db.users = [];
       db.submissions = [];
@@ -355,13 +423,19 @@ export const mockDb = {
         active_air_drop: null,
       };
     }
-    return { success: true, mode };
+    return { success: true, mode, archived };
   },
 
-  registerUser(name: string): User {
+  registerUser(
+    name: string,
+    avatarId: string = DEFAULT_AVATAR_ID,
+    avatarColor: string = DEFAULT_AVATAR_COLOR
+  ): User {
     const db = getMockDb();
     const existing = db.users.find((u) => u.name.toUpperCase() === name.toUpperCase());
     if (existing) {
+      existing.avatar_id = avatarId || existing.avatar_id || DEFAULT_AVATAR_ID;
+      existing.avatar_color = avatarColor || existing.avatar_color || DEFAULT_AVATAR_COLOR;
       return existing;
     }
 
@@ -370,11 +444,76 @@ export const mockDb = {
       name,
       score: 0,
       current_level: 1,
+      avatar_id: avatarId || DEFAULT_AVATAR_ID,
+      avatar_color: avatarColor || DEFAULT_AVATAR_COLOR,
       current_streak: 0,
       created_at: new Date().toISOString(),
     };
     db.users.push(newUser);
     return newUser;
+  },
+
+  updateParticipantAvatar(userId: string, avatarId: string, avatarColor: string): User | null {
+    const db = getMockDb();
+    const user = db.users.find((u) => u.id === userId);
+    if (!user) return null;
+    user.avatar_id = avatarId || DEFAULT_AVATAR_ID;
+    user.avatar_color = avatarColor || DEFAULT_AVATAR_COLOR;
+    return user;
+  },
+
+  getUserById(userId: string): User | null {
+    const db = getMockDb();
+    return db.users.find((u) => u.id === userId) || null;
+  },
+
+  getMatchArchives(): MatchArchive[] {
+    const db = getMockDb();
+    return [...db.matchArchives].sort(
+      (a, b) => new Date(b.event_date).getTime() - new Date(a.event_date).getTime()
+    );
+  },
+
+  saveManualArchive(input: {
+    id?: string;
+    event_title: string;
+    event_date: string;
+    duration_minutes: number;
+    standings: ArchivedStanding[];
+  }): MatchArchive {
+    const db = getMockDb();
+    if (input.id) {
+      const existing = db.matchArchives.find((a) => a.id === input.id);
+      if (existing) {
+        existing.event_title = input.event_title;
+        existing.event_date = input.event_date;
+        existing.duration_minutes = input.duration_minutes;
+        existing.standings = input.standings;
+        existing.total_participants = input.standings.length;
+        return existing;
+      }
+    }
+
+    const created: MatchArchive = {
+      id: `arch-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      event_title: input.event_title,
+      event_date: input.event_date,
+      duration_minutes: input.duration_minutes,
+      total_participants: input.standings.length,
+      standings: input.standings,
+      is_manual: true,
+      created_at: new Date().toISOString(),
+    };
+    db.matchArchives.unshift(created);
+    return created;
+  },
+
+  deleteMatchArchive(id: string): boolean {
+    const db = getMockDb();
+    const idx = db.matchArchives.findIndex((a) => a.id === id);
+    if (idx === -1) return false;
+    db.matchArchives.splice(idx, 1);
+    return true;
   },
 
   getAllChallenges(): ChallengeWithAnswer[] {
@@ -549,9 +688,9 @@ export const mockDb = {
       const isFrozen = frozenTime > now;
       const frozenSecs = isFrozen ? Math.ceil((frozenTime - now) / 1000) : 0;
 
-      let statusText = `LEVEL 0${u.current_level < 10 ? `0${u.current_level}` : u.current_level}`;
-      if (isFinished) statusText = 'SELESAI (10/10)';
-      else if (isFrozen) statusText = `FREEZE ${frozenSecs}s`;
+      let statusText = `Soal ${u.current_level < 10 ? `0${u.current_level}` : u.current_level}`;
+      if (isFinished) statusText = 'Selesai (10/10)';
+      else if (isFrozen) statusText = `Beku ${frozenSecs} dtk`;
 
       const userSubs = db.submissions.filter((s) => s.user_id === u.id);
       const subMap = new Map(userSubs.map((s) => [s.challenge_level, s.is_correct]));
@@ -592,6 +731,8 @@ export const mockDb = {
         name: u.name,
         score: u.score,
         current_level: u.current_level,
+        avatar_id: u.avatar_id || DEFAULT_AVATAR_ID,
+        avatar_color: u.avatar_color || DEFAULT_AVATAR_COLOR,
         rank: u.rank || 1,
         is_frozen: !!u.isFrozen,
       }));

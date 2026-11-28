@@ -22,6 +22,8 @@ import {
   ListChecks,
   Key,
   BarChart3,
+  Trophy,
+  LogOut,
 } from 'lucide-react';
 import { EventState, ChallengeWithAnswer } from '@/lib/types';
 import { getEventState } from '@/app/actions/getEventState';
@@ -29,11 +31,22 @@ import { updateEventState } from '@/app/actions/updateEventState';
 import { resetTournament } from '@/app/actions/resetTournament';
 import { triggerAirDrop } from '@/app/actions/triggerAirDrop';
 import { getAdminChallenges, saveChallenge, deleteChallenge } from '@/app/actions/manageChallenges';
+import { logoutAdmin } from '@/app/actions/adminAuth';
 import QuestionAnalysisModal from '@/components/admin/QuestionAnalysisModal';
+import { AdminPasscodeGate } from '@/components/admin/AdminPasscodeGate';
+import { AdminArchivesPanel } from '@/components/admin/AdminArchivesPanel';
 import { sound } from '@/lib/audio';
 
 export default function AdminManagePage() {
-  const [activeTab, setActiveTab] = useState<'OPERATIONS' | 'QUESTIONS'>('OPERATIONS');
+  return (
+    <AdminPasscodeGate title="Panel Kontrol Panitia">
+      <AdminManageContent />
+    </AdminPasscodeGate>
+  );
+}
+
+function AdminManageContent() {
+  const [activeTab, setActiveTab] = useState<'OPERATIONS' | 'QUESTIONS' | 'ARCHIVES'>('OPERATIONS');
   const [eventState, setEventState] = useState<EventState>({
     status: 'WAITING',
     duration_minutes: 30,
@@ -45,6 +58,10 @@ export default function AdminManagePage() {
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [archiveTitleInput, setArchiveTitleInput] = useState(
+    () => `Mini CTF Generatics • ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`
+  );
+  const [skipArchiveOnReset, setSkipArchiveOnReset] = useState(false);
 
   // Confirmation Modal States
   const [confirmModal, setConfirmModal] = useState<{
@@ -177,15 +194,25 @@ export default function AdminManagePage() {
   const handleExecuteReset = async () => {
     setIsActionLoading(true);
     sound.playBeep(1200, 0.08);
-    const res = await resetTournament(confirmModal.mode);
+    const res = await resetTournament({
+      mode: confirmModal.mode,
+      skipArchive: skipArchiveOnReset,
+      eventTitle: archiveTitleInput,
+    });
     if (res.success) {
-      showNotification(res.message || 'Reset turnamen berhasil dilakukan.');
+      showNotification(res.message || 'Reset pertandingan berhasil dilakukan.');
       setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+      setSkipArchiveOnReset(false);
       loadData();
     } else {
-      showNotification(res.error || 'Gagal mereset turnamen.');
+      showNotification(res.error || 'Gagal mereset pertandingan.');
     }
     setIsActionLoading(false);
+  };
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    window.location.reload();
   };
 
   // 6. Handle Save Question
@@ -244,67 +271,76 @@ export default function AdminManagePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080A0F] text-zinc-100 font-sans pb-16">
+    <div className="min-h-[100dvh] w-full bg-[#111827] text-slate-100 font-sans pb-16">
       {/* Top Navbar */}
-      <header className="border-b border-white/10 bg-[#0D111A] sticky top-0 z-40 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <header className="border-b border-white/10 bg-[#161E2D] sticky top-0 z-40 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1D273B] border border-white/10">
             <Image
               src="/img/assets/hmif-logo.png"
-              alt="HMIF Logo"
-              width={22}
-              height={22}
+              alt="Logo HMIF"
+              width={20}
+              height={20}
               className="object-contain"
             />
+            <div className="w-px h-3.5 bg-white/15" />
             <Image
               src="/img/assets/tdi-logo.png"
-              alt="TDI Logo"
-              width={22}
-              height={22}
+              alt="Logo TDI"
+              width={20}
+              height={20}
               className="object-contain"
             />
           </div>
-          <div className="h-4 w-px bg-white/10 hidden sm:block" />
           <div>
-            <h1 className="text-sm sm:text-base font-bold text-white leading-tight">
-              Panel Manajemen &amp; Kontrol Admin
+            <h1 className="text-sm sm:text-base font-extrabold text-white leading-tight">
+              Panel Kontrol Panitia
             </h1>
-            <p className="text-[11px] font-mono text-zinc-400">
-              Mini CTF Generatics 2026 // TDI HMIF
+            <p className="text-[11px] text-slate-400">
+              Mini CTF Generatics • TDI HMIF
             </p>
           </div>
         </div>
 
-        {/* Action Link to Stage Projector & Question Analysis */}
-        <div className="flex items-center gap-2">
+        {/* Action Links */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
               sound.playBeep(950, 0.04);
               setIsAnalysisModalOpen(true);
             }}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 hover:border-cyan-400 hover:bg-cyan-500/20 shadow-sm"
+            className="px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-[#0BC2CF] bg-[#0BC2CF]/15 border border-[#0BC2CF]/35 min-h-[40px]"
           >
-            <BarChart3 className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Analisis Soal (Quizizz Mode)</span>
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Analisis Soal</span>
           </button>
           <a
             href="/admin/dashboard"
             target="_blank"
             rel="noopener noreferrer"
-            className="dev-btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-cyan-300 border-cyan-500/30 hover:border-cyan-400"
+            className="arcade-btn-slate px-3 py-2 text-xs flex items-center gap-1.5"
           >
-            <span>Buka Layar Proyektor Panggung</span>
+            <span>Layar Proyektor</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 min-h-[40px]"
+            title="Kunci kembali halaman panitia"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Keluar</span>
+          </button>
         </div>
       </header>
 
       {/* Notification Toast */}
       {statusNotice && (
         <div className="max-w-[1200px] mx-auto px-5 pt-3">
-          <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+          <div className="p-3 rounded-xl bg-[#A3EA2A]/15 border border-[#A3EA2A]/35 text-[#A3EA2A] text-xs font-bold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{statusNotice}</span>
           </div>
         </div>
@@ -313,38 +349,53 @@ export default function AdminManagePage() {
       {/* Main Container */}
       <main className="max-w-[1200px] mx-auto px-5 py-6 space-y-6">
         {/* Navigation Tabs */}
-        <div className="flex border-b border-white/10 gap-3">
+        <div className="flex flex-wrap border-b border-white/10 gap-2 sm:gap-4">
           <button
+            type="button"
             onClick={() => setActiveTab('OPERATIONS')}
-            className={`pb-2.5 px-3 text-sm font-semibold transition-all border-b-2 flex items-center gap-2 ${
+            className={`pb-2.5 px-3 text-sm font-bold transition-colors border-b-2 flex items-center gap-2 ${
               activeTab === 'OPERATIONS'
-                ? 'border-cyan-400 text-white'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                ? 'border-[#0BC2CF] text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Clock className="w-4 h-4 text-cyan-400" />
-            <span>Operasi Pertandingan (Match Control)</span>
+            <Clock className="w-4 h-4 text-[#0BC2CF]" />
+            <span>Kontrol Pertandingan</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('QUESTIONS')}
-            className={`pb-2.5 px-3 text-sm font-semibold transition-all border-b-2 flex items-center gap-2 ${
+            className={`pb-2.5 px-3 text-sm font-bold transition-colors border-b-2 flex items-center gap-2 ${
               activeTab === 'QUESTIONS'
-                ? 'border-cyan-400 text-white'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                ? 'border-[#0BC2CF] text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
             <Layers className="w-4 h-4 text-amber-400" />
-            <span>Bank &amp; Manajemen Soal ({challenges.length} Soal)</span>
+            <span>Daftar Soal ({challenges.length})</span>
           </button>
           <button
+            type="button"
+            onClick={() => setActiveTab('ARCHIVES')}
+            className={`pb-2.5 px-3 text-sm font-bold transition-colors border-b-2 flex items-center gap-2 ${
+              activeTab === 'ARCHIVES'
+                ? 'border-[#0BC2CF] text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Trophy className="w-4 h-4 text-amber-400" />
+            <span>Arsip &amp; Riwayat Juara</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               sound.playBeep(950, 0.04);
               setIsAnalysisModalOpen(true);
             }}
-            className="pb-2.5 px-3 text-sm font-semibold transition-all border-b-2 border-transparent text-cyan-400 hover:text-cyan-300 flex items-center gap-2 ml-auto"
+            className="pb-2.5 px-3 text-sm font-bold transition-colors border-b-2 border-transparent text-[#0BC2CF] hover:text-white flex items-center gap-2 ml-auto"
           >
-            <BarChart3 className="w-4 h-4 text-cyan-400" />
-            <span className="hidden sm:inline">📊 Analisis Akurasi Soal</span>
+            <BarChart3 className="w-4 h-4" />
+            <span className="hidden sm:inline">Analisis Akurasi Soal</span>
           </button>
         </div>
 
@@ -564,7 +615,7 @@ export default function AdminManagePage() {
               </div>
             </div>
           </div>
-        ) : (
+        ) : activeTab === 'QUESTIONS' ? (
           /* ======================================================== */
           /* TAB 2: MANAJEMEN SOAL (QUESTION BANK)                   */
           /* ======================================================== */
@@ -683,30 +734,57 @@ export default function AdminManagePage() {
               </table>
             </div>
           </div>
+        ) : (
+          <AdminArchivesPanel onNotify={showNotification} />
         )}
       </main>
 
-      {/* ======================================================== */}
-      {/* 2-STEP CONFIRMATION MODAL FOR RESET OPERATIONS           */}
-      {/* ======================================================== */}
+      {/* 2-STEP CONFIRMATION MODAL FOR RESET OPERATIONS */}
       {confirmModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-[420px] dev-card bg-[#140D10] border-rose-500/40 p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center gap-2.5 text-rose-400">
-              <ShieldAlert className="w-6 h-6 flex-shrink-0" />
-              <h3 className="font-bold text-base text-white">{confirmModal.title}</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
+          <div className="w-full max-w-[440px] dev-card bg-[#1D273B] border-rose-500/40 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center gap-2.5 text-rose-300">
+              <ShieldAlert className="w-6 h-6 shrink-0" />
+              <h3 className="font-extrabold text-base text-white">{confirmModal.title}</h3>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed font-sans">
+            <p className="text-xs text-slate-300 leading-relaxed">
               {confirmModal.description}
             </p>
 
-            <div className="pt-2 flex gap-2.5">
+            {/* Auto-Archive Options */}
+            <div className="p-3.5 rounded-xl bg-[#111827] border border-white/10 space-y-3">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-200 block">
+                  Judul Arsip Hasil Pertandingan
+                </label>
+                <input
+                  type="text"
+                  disabled={skipArchiveOnReset}
+                  value={archiveTitleInput}
+                  onChange={(e) => setArchiveTitleInput(e.target.value)}
+                  placeholder="Contoh: Mini CTF Generatics Sesi 1"
+                  className="w-full bg-[#1D273B] border border-white/15 rounded-xl px-3 py-2 text-base text-white focus:border-[#0BC2CF] focus:outline-none disabled:opacity-40"
+                />
+              </div>
+
+              <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={skipArchiveOnReset}
+                  onChange={(e) => setSkipArchiveOnReset(e.target.checked)}
+                  className="w-4 h-4 rounded accent-rose-500"
+                />
+                <span>Kosongkan tanpa menyimpan ke arsip (khusus uji coba)</span>
+              </label>
+            </div>
+
+            <div className="pt-1 flex gap-2.5">
               <button
                 type="button"
                 disabled={isActionLoading}
                 onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
-                className="flex-1 py-2.5 px-4 rounded-lg bg-white/10 hover:bg-white/15 text-zinc-200 text-xs font-semibold transition-colors"
+                className="flex-1 arcade-btn-slate py-2.5 px-4 text-xs"
               >
                 Batalkan
               </button>
@@ -714,10 +792,10 @@ export default function AdminManagePage() {
                 type="button"
                 disabled={isActionLoading}
                 onClick={handleExecuteReset}
-                className="flex-1 py-2.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[44px]"
               >
-                {isActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                <span>Ya, Eksekusi Reset</span>
+                {isActionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                <span>Ya, Reset Sekarang</span>
               </button>
             </div>
           </div>

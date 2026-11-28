@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, ArrowRight, X, Loader2, CornerDownLeft, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, X, Loader2, Check } from 'lucide-react';
 import { sound } from '@/lib/audio';
 
 interface FlagInputSectionProps {
@@ -11,6 +11,29 @@ interface FlagInputSectionProps {
   isMultipleChoice?: boolean;
   options?: string[];
 }
+
+const OPTION_STYLES = [
+  {
+    badgeBg: '#F59E0B',
+    badgeText: '#1F1200',
+    activeBorder: '#F59E0B',
+  },
+  {
+    badgeBg: '#0BC2CF',
+    badgeText: '#06282E',
+    activeBorder: '#0BC2CF',
+  },
+  {
+    badgeBg: '#A3EA2A',
+    badgeText: '#111827',
+    activeBorder: '#A3EA2A',
+  },
+  {
+    badgeBg: '#FB7185',
+    badgeText: '#2A0810',
+    activeBorder: '#FB7185',
+  },
+];
 
 export function FlagInputSection({
   onSubmit,
@@ -22,7 +45,7 @@ export function FlagInputSection({
   const [flagInput, setFlagInput] = useState('');
   const [shake, setShake] = useState(false);
 
-  // Reset input when options change (new level)
+  // Clear selection whenever question options change
   useEffect(() => {
     setFlagInput('');
   }, [options]);
@@ -49,27 +72,31 @@ export function FlagInputSection({
   };
 
   return (
-    <section className="dev-card p-4 space-y-3.5 relative shadow-xl">
-      {/* Warning Banner - Clear & Authentic */}
-      <div className="flex items-start gap-2.5 px-3 py-2 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300">
-        <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-400 mt-0.5" />
-        <span className="text-xs font-sans leading-relaxed text-amber-200">
-          <strong className="text-amber-300 font-semibold">Aturan One-Shot:</strong> Kamu hanya
-          bisa menjawab <strong>1 kali</strong> per level. Pastikan jawaban sudah dipilih dengan tepat.
+    <section className="dev-card p-4 space-y-3.5 shadow-xl">
+      {/* One-Shot Warning */}
+      <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/25 text-amber-200">
+        <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+        <span className="text-xs leading-snug">
+          <strong className="text-amber-300">1 Kali Kesempatan:</strong> Pastikan pilihanmu sudah tepat sebelum menekan Kirim Jawaban.
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3">
-        {/* Render Multiple Choice Options OR Monospace Input */}
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         {isMultipleChoice && options.length > 0 ? (
-          <div className={`space-y-2 transition-all ${shake ? 't-input-shake p-1 rounded-lg border border-rose-500/80 shadow-[0_0_12px_rgba(244,63,94,0.4)]' : ''}`}>
-            <span className="text-xs font-mono text-zinc-400 block mb-1">
-              PILIH SALAH SATU OPSI DI BAWAH:
+          <div
+            className={`space-y-2.5 ${
+              shake ? 't-input-shake rounded-xl ring-2 ring-rose-500 p-1' : ''
+            }`}
+          >
+            <span className="text-xs font-bold text-slate-300 block">
+              Pilih salah satu jawaban:
             </span>
-            <div className="grid grid-cols-1 gap-2">
+            <div className="grid grid-cols-1 gap-2.5">
               {options.map((opt, idx) => {
-                const letter = opt.charAt(0).toUpperCase();
-                const isSelected = flagInput.toUpperCase() === letter || flagInput.toUpperCase() === opt.toUpperCase();
+                const optionLetter = opt.trim().charAt(0).toUpperCase();
+                const optionLabel = opt.replace(/^[A-D]\.\s*/i, '');
+                const isSelected = flagInput.toUpperCase() === optionLetter;
+                const theme = OPTION_STYLES[idx % OPTION_STYLES.length];
 
                 return (
                   <button
@@ -77,30 +104,38 @@ export function FlagInputSection({
                     type="button"
                     disabled={isSubmitting || isFrozen}
                     onClick={() => {
-                      sound.playBeep(850, 0.03);
-                      setFlagInput(letter);
+                      sound.playBeep(1000, 0.03);
+                      setFlagInput(optionLetter);
                     }}
-                    className={`w-full text-left p-3 rounded-lg border transition-all flex items-center justify-between text-xs ${
+                    className={`w-full text-left p-3 rounded-xl border-2 flex items-center gap-3 min-h-[52px] transition-transform active:scale-[0.98] disabled:opacity-45 ${
                       isSelected
-                        ? 'bg-[#151E2E] border-cyan-400 text-white shadow-md ring-1 ring-cyan-400/40'
-                        : 'bg-[#090C14] border-white/10 hover:border-white/20 text-zinc-300 hover:text-white'
+                        ? 'bg-[#24314A] text-white'
+                        : 'bg-[#161E2D] border-white/10 text-slate-200'
                     }`}
+                    style={
+                      isSelected
+                        ? { borderColor: theme.activeBorder }
+                        : undefined
+                    }
                   >
-                    <div className="flex items-center gap-2.5 pr-2">
-                      <span
-                        className={`w-5 h-5 rounded flex items-center justify-center font-mono font-bold text-xs ${
-                          isSelected
-                            ? 'bg-cyan-400 text-zinc-950'
-                            : 'bg-white/10 text-zinc-300'
-                        }`}
-                      >
-                        {letter}
-                      </span>
-                      <span className="font-sans leading-relaxed">{opt.replace(/^[A-Z]\.\s*/, '')}</span>
-                    </div>
+                    <span
+                      className="w-8 h-8 rounded-lg flex items-center justify-center font-mono text-sm font-extrabold shrink-0"
+                      style={{
+                        backgroundColor: theme.badgeBg,
+                        color: theme.badgeText,
+                      }}
+                    >
+                      {optionLetter}
+                    </span>
+
+                    <span className="text-sm font-semibold flex-1 leading-snug">
+                      {optionLabel}
+                    </span>
 
                     {isSelected && (
-                      <CheckCircle2 className="w-4 h-4 text-cyan-400 flex-shrink-0" />
+                      <span className="w-6 h-6 rounded-full bg-[#A3EA2A] text-[#111827] flex items-center justify-center shrink-0">
+                        <Check className="w-4 h-4 stroke-[3]" />
+                      </span>
                     )}
                   </button>
                 );
@@ -108,31 +143,31 @@ export function FlagInputSection({
             </div>
           </div>
         ) : (
-          /* Modern Monospace Input Box for Flag text */
-          <div className={`relative flex items-center transition-all ${shake ? 't-input-shake border border-rose-500/80 rounded-lg shadow-[0_0_12px_rgba(244,63,94,0.4)]' : ''}`}>
-            <div className="absolute left-3.5 flex items-center pointer-events-none text-cyan-400">
-              <span className="font-mono text-sm font-semibold">&gt;</span>
-            </div>
-
+          <div
+            className={`relative flex items-center ${
+              shake ? 't-input-shake rounded-xl ring-2 ring-rose-500' : ''
+            }`}
+          >
             <input
               type="text"
               value={flagInput}
               onChange={(e) => setFlagInput(e.target.value.toUpperCase())}
               disabled={isSubmitting || isFrozen}
-              placeholder="Ketik flag jawaban..."
-              className="w-full bg-[#07090F] text-zinc-100 placeholder:text-zinc-600 font-mono text-sm pl-8 pr-10 py-3 rounded-lg border border-white/10 focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 focus:outline-none transition-all uppercase tracking-wider disabled:opacity-50"
+              placeholder="Ketik jawaban singkatmu..."
+              className="w-full bg-[#111827] text-white placeholder:text-slate-500 font-mono text-base font-bold px-4 py-3.5 pr-11 rounded-xl border-2 border-white/15 focus:border-[#0BC2CF] focus:outline-none uppercase tracking-wider disabled:opacity-50"
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="characters"
-              spellCheck="false"
+              spellCheck={false}
+              enterKeyHint="send"
             />
 
             {flagInput && !isSubmitting && !isFrozen && (
               <button
                 type="button"
                 onClick={handleClear}
-                className="absolute right-3 text-zinc-500 hover:text-zinc-200 p-1 transition-colors"
-                aria-label="Hapus teks input"
+                className="absolute right-2.5 text-slate-400 hover:text-white p-2 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                aria-label="Hapus teks jawaban"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -140,37 +175,25 @@ export function FlagInputSection({
           </div>
         )}
 
-        {/* CTA Submit Button */}
+        {/* Confirm Submission Button */}
         <button
           type="submit"
           disabled={isSubmitting || isFrozen || !flagInput.trim()}
-          className="w-full dev-btn-primary py-3 px-4 rounded-lg font-sans font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-full arcade-btn-lime py-3.5 px-4 text-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {isSubmitting ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin text-zinc-950" />
-              <span>Memverifikasi Jawaban...</span>
+              <Loader2 className="w-4 h-4 animate-spin text-[#111827]" />
+              <span>Memeriksa Jawaban...</span>
             </>
-          ) : isFrozen ? (
-            <span>Input Terkunci Sementara (Freeze)</span>
           ) : (
             <>
               <span>Kirim Jawaban</span>
-              <div className="flex items-center gap-1 opacity-70 text-xs font-mono">
-                <CornerDownLeft className="w-3.5 h-3.5" />
-                <span>Enter</span>
-              </div>
-              <ArrowRight className="w-4 h-4 ml-0.5" />
+              <ArrowRight className="w-4 h-4" />
             </>
           )}
         </button>
       </form>
-
-      {/* Helpful Status Meta */}
-      <div className="pt-0.5 flex flex-wrap items-center justify-between text-[11px] font-mono text-zinc-500">
-        <span>Format: {isMultipleChoice ? 'Pilihan Ganda' : 'Case-insensitive'}</span>
-        <span>Validasi: Server-side</span>
-      </div>
     </section>
   );
 }

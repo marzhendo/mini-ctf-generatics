@@ -3,6 +3,7 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { RivalUser } from '@/lib/types';
 import { isSupabaseConfigured, mockDb } from '@/lib/mockDb';
+import { DEFAULT_AVATAR_ID, DEFAULT_AVATAR_COLOR } from '@/lib/avatars';
 
 export async function getTopRivals(currentUserId: string): Promise<RivalUser[]> {
   try {
@@ -12,10 +13,10 @@ export async function getTopRivals(currentUserId: string): Promise<RivalUser[]> 
 
     const supabase = createAdminClient();
 
-    // Query active operators sorted by score DESC, created_at ASC
+    // Query active participants sorted by score DESC, created_at ASC
     const { data, error } = await supabase
       .from('users')
-      .select('id, name, score, current_level, frozen_until')
+      .select('*')
       .order('score', { ascending: false })
       .order('created_at', { ascending: true })
       .limit(10);
@@ -39,6 +40,8 @@ export async function getTopRivals(currentUserId: string): Promise<RivalUser[]> 
           name: u.name,
           score: u.score ?? 0,
           current_level: u.current_level ?? 1,
+          avatar_id: u.avatar_id || DEFAULT_AVATAR_ID,
+          avatar_color: u.avatar_color || DEFAULT_AVATAR_COLOR,
           rank,
           is_frozen: isFrozen,
         });

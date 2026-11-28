@@ -2,11 +2,14 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { Terminal, Bot, Trophy, Timer, Radio, Zap, Flame } from 'lucide-react';
+import { Trophy, Timer, Zap, Flame } from 'lucide-react';
 import { AnimatedCounter } from '@/components/ui/AnimatedCounter';
+import { ChibiAvatar } from '@/components/ui/ChibiAvatar';
 
 interface ArenaHeaderProps {
   userName: string;
+  avatarId?: string;
+  avatarColor?: string;
   score: number;
   currentLevel: number;
   timeLeftFormatted: string;
@@ -17,6 +20,8 @@ interface ArenaHeaderProps {
 
 export function ArenaHeader({
   userName,
+  avatarId,
+  avatarColor,
   score,
   currentLevel,
   timeLeftFormatted,
@@ -25,154 +30,122 @@ export function ArenaHeader({
   currentStreak = 0,
 }: ArenaHeaderProps) {
   const solvedCount = Math.max(0, Math.min(10, currentLevel - 1));
-
-  const getStreakBonusText = (streak: number) => {
-    if (streak === 4) return '+25%';
-    if (streak >= 5) return '+50%';
-    return null;
-  };
-
-  const streakBonusText = getStreakBonusText(currentStreak);
+  const streakBonusText =
+    currentStreak === 4 ? '+25%' : currentStreak >= 5 ? '+50%' : null;
 
   return (
     <>
-      {/* Top Brand Bar */}
-      <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 h-14 bg-[#080a0f]/95 backdrop-blur-md max-w-[440px] mx-auto border-b border-white/10 font-mono">
-        <div className="flex items-center space-x-2">
-          <div className="w-7 h-7 rounded-md bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-            <Terminal className="w-3.5 h-3.5" />
-          </div>
-          <span className="font-bold text-white text-xs sm:text-sm tracking-wider">
-            GENERATICS CTF
+      {/* Fixed Top Bar */}
+      <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 h-14 bg-[#161E2D] max-w-[460px] mx-auto border-b border-white/10 pt-safe">
+        <div className="flex items-center gap-2">
+          <Image
+            src="/img/assets/hmif-logo.png"
+            alt="Logo HMIF"
+            width={20}
+            height={20}
+            className="object-contain"
+          />
+          <Image
+            src="/img/assets/tdi-logo.png"
+            alt="Logo TDI"
+            width={20}
+            height={20}
+            className="object-contain"
+          />
+          <span className="font-bold text-white text-xs sm:text-sm ml-1">
+            Mini CTF Generatics
           </span>
         </div>
 
-        <div className="flex items-center space-x-2">
-          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[10px] font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>ARENA LIVE</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 pl-1 border-l border-white/10">
-            <Image
-              src="/img/assets/hmif-logo.png"
-              alt="HMIF Logo"
-              width={18}
-              height={18}
-              className="object-contain"
-            />
-            <Image
-              src="/img/assets/tdi-logo.png"
-              alt="TDI Logo"
-              width={18}
-              height={18}
-              className="object-contain"
-            />
-          </div>
+        {/* Countdown Clock */}
+        <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#111827] border border-white/15">
+          <Timer className="w-3.5 h-3.5 text-[#0BC2CF]" />
+          <span className="font-mono text-xs text-white font-bold tabular-nums">
+            {timeLeftFormatted}
+          </span>
         </div>
       </header>
 
-      {/* Main Telemetry Card */}
-      <section className="dev-card p-3 space-y-2.5 font-mono">
-        {/* User Stats Row */}
-        <div className="flex items-center justify-between text-xs">
-          <div className="flex items-center space-x-2">
-            <div className="w-7 h-7 rounded-md bg-white/5 border border-white/10 flex items-center justify-center text-cyan-400">
-              <Bot className="w-4 h-4" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-white font-bold leading-none truncate max-w-[120px]">
+      {/* Participant Telemetry Card */}
+      <section className="dev-card p-3.5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <ChibiAvatar avatarId={avatarId} bgColor={avatarColor} size={40} />
+            <div className="min-w-0">
+              <div className="text-sm text-white font-bold truncate">
                 {userName}
-              </span>
-              <span className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
-                <Radio className="w-2.5 h-2.5 text-emerald-400" />
-                <span>ONLINE</span>
-              </span>
+              </div>
+              <div className="text-xs text-slate-400">
+                Soal {currentLevel < 10 ? `0${currentLevel}` : currentLevel} dari 10
+              </div>
             </div>
           </div>
 
-          {/* Points / Score Badge */}
-          <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-amber-400/10 border border-amber-400/30">
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
+          {/* Animated Score Pill */}
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 shrink-0">
+            <Trophy className="w-4 h-4 text-amber-400" />
             <AnimatedCounter
               value={score}
-              className="text-amber-300 font-extrabold text-sm tabular-nums"
+              className="font-mono text-amber-300 font-extrabold text-sm tabular-nums"
             />
-            <span className="text-[10px] text-amber-400/80">PTS</span>
-          </div>
-
-          {/* Countdown Clock */}
-          <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-cyan-500/10 border border-cyan-500/30">
-            <Timer className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="text-xs text-cyan-300 font-bold tracking-wider tabular-nums">
-              {timeLeftFormatted}
-            </span>
+            <span className="text-[11px] font-bold text-amber-300/80">Poin</span>
           </div>
         </div>
 
-        {/* 10-Node Progress Bar */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-slate-400 text-[10px]">
-            <span>PROGRES LEVEL</span>
-            <span className="text-emerald-400 font-bold">
-              {solvedCount} / 10 SELESAI
+        {/* 10-Challenge Progress Strip */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium">
+            <span>Progres Pengerjaan</span>
+            <span className="text-[#A3EA2A] font-bold font-mono tabular-nums">
+              {solvedCount} / 10 Dijawab
             </span>
           </div>
           <div className="grid grid-cols-10 gap-1 h-2">
             {Array.from({ length: 10 }).map((_, index) => {
-              const nodeNum = index + 1;
-              const isSolved = nodeNum < currentLevel;
-              const isActive = nodeNum === currentLevel;
+              const num = index + 1;
+              const isDone = num < currentLevel;
+              const isCurrent = num === currentLevel;
 
-              let nodeClasses = 'h-full rounded-[2px] transition-all duration-300 ';
-              if (isSolved) {
-                nodeClasses += 'bg-emerald-400';
-              } else if (isActive) {
-                nodeClasses += 'bg-cyan-400 animate-pulse';
-              } else {
-                nodeClasses += 'bg-white/10';
-              }
+              let barClass = 'bg-white/10';
+              if (isDone) barClass = 'bg-[#A3EA2A]';
+              else if (isCurrent) barClass = 'bg-[#0BC2CF]';
 
               return (
                 <div
-                  key={nodeNum}
-                  className={nodeClasses}
-                  title={`Level ${nodeNum}: ${isSolved ? 'Selesai' : isActive ? 'Sedang Dikerjakan' : 'Terkunci'}`}
+                  key={num}
+                  className={`h-full rounded-sm transition-colors ${barClass}`}
+                  title={`Soal ${num}`}
                 />
               );
             })}
           </div>
         </div>
 
-        {/* Level Info, Streak & Bounty */}
-        <div className="flex items-center justify-between pt-1 border-t border-white/10">
-          <div className="flex items-center space-x-1.5">
-            <span className="inline-block w-2 h-2 bg-cyan-400 rounded-full animate-pulse" />
-            <span className="text-[11px] text-cyan-300 font-bold tracking-wide">
-              LEVEL {currentLevel < 10 ? `0${currentLevel}` : currentLevel} // SOAL AKTIF
-            </span>
-          </div>
-
+        {/* Active Boost & Bounty Row */}
+        <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
           <div className="flex items-center gap-1.5">
             {currentStreak >= 3 && (
-              <span className="px-2 py-0.5 bg-rose-500/20 border border-rose-500/50 text-rose-300 text-[10px] font-bold rounded flex items-center gap-1 animate-streak-fire">
-                <Flame className="w-3 h-3 text-rose-400 animate-bounce" />
-                <span>{currentStreak}X{streakBonusText ? ` (${streakBonusText})` : ''}</span>
+              <span className="px-2 py-0.5 bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] font-bold rounded-md flex items-center gap-1 animate-streak-fire">
+                <Flame className="w-3.5 h-3.5 text-amber-400" />
+                <span>{currentStreak}x Beruntun{streakBonusText ? ` (${streakBonusText})` : ''}</span>
               </span>
             )}
-
             {hasDoublePoints && (
-              <span className="px-2 py-0.5 bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[10px] font-bold rounded flex items-center gap-1 animate-pulse">
-                <Zap className="w-3 h-3 text-amber-400" />
-                2X
+              <span className="px-2 py-0.5 bg-[#A3EA2A] text-[#111827] text-[11px] font-extrabold rounded-md flex items-center gap-1">
+                <Zap className="w-3 h-3" />
+                <span>Poin 2x</span>
               </span>
             )}
-            <div className="px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/30 rounded">
-              <span className="text-[11px] text-emerald-400 font-extrabold tabular-nums">
-                +{hasDoublePoints ? pointsForCurrentLevel * 2 : pointsForCurrentLevel} PTS
+            {currentStreak < 3 && !hasDoublePoints && (
+              <span className="text-slate-400 text-[11px]">
+                Satu kesempatan per soal
               </span>
-            </div>
+            )}
           </div>
+
+          <span className="px-2 py-0.5 rounded-md bg-[#111827] border border-white/10 font-mono text-xs font-bold text-[#A3EA2A] tabular-nums">
+            +{hasDoublePoints ? pointsForCurrentLevel * 2 : pointsForCurrentLevel} Poin
+          </span>
         </div>
       </section>
     </>

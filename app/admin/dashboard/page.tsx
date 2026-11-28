@@ -15,9 +15,18 @@ import { AdminControlsFooter } from '@/components/admin/AdminControlsFooter';
 import { WinnerRevealModal } from '@/components/admin/WinnerRevealModal';
 import QuestionAnalysisModal from '@/components/admin/QuestionAnalysisModal';
 import { StageStreakBanner, StageStreakAlert } from '@/components/admin/StageStreakBanner';
+import { AdminPasscodeGate } from '@/components/admin/AdminPasscodeGate';
 import { sound } from '@/lib/audio';
 
 export default function AdminDashboardPage() {
+  return (
+    <AdminPasscodeGate title="Layar Proyektor Panggung">
+      <AdminDashboardContent />
+    </AdminPasscodeGate>
+  );
+}
+
+function AdminDashboardContent() {
   const [users, setUsers] = useState<LeaderboardUser[]>([]);
   const [events, setEvents] = useState<BattleEvent[]>([]);
   const [secondsRemaining, setSecondsRemaining] = useState(1800); // 30 minutes match
@@ -215,7 +224,7 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="bg-[#080A0F] text-zinc-100 font-sans select-none overflow-hidden h-screen w-screen flex flex-col justify-between relative subtle-grid">
+    <div className="bg-[#111827] text-slate-100 font-sans select-none overflow-hidden h-[100dvh] w-screen flex flex-col justify-between relative">
       {/* Top Header */}
       <ProjectorHeader
         totalOperators={users.length}

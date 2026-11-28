@@ -30,40 +30,41 @@ export function AttackToast({
 
   if (!isOpen) return null;
 
-  const isSiphon = skillType === 'STEAL_POINTS';
+  const isSteal = skillType === 'STEAL_POINTS';
 
   return (
-    <div className="fixed top-16 left-4 right-4 z-50 max-w-[408px] mx-auto animate-in slide-in-from-top-4 duration-300">
-      <div className="dev-card bg-[#140B10] border-rose-500/50 p-3.5 shadow-2xl relative flex items-start justify-between gap-3 ring-1 ring-rose-500/30">
+    <div className="fixed top-16 left-4 right-4 z-50 max-w-[428px] mx-auto animate-terminal-enter">
+      <div className="dev-card bg-[#2A141B] border-rose-500/60 p-3.5 shadow-2xl flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 flex-shrink-0 mt-0.5">
-            {isSiphon ? (
-              <Flame className="w-5 h-5 animate-pulse" />
+          <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 shrink-0 mt-0.5">
+            {isSteal ? (
+              <Flame className="w-5 h-5" />
             ) : (
-              <ShieldAlert className="w-5 h-5 animate-bounce" />
+              <ShieldAlert className="w-5 h-5" />
             )}
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-sans text-xs font-bold text-rose-300">
-                🚨 Serangan Masuk!
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold text-rose-200">
+                Poin Terpotong
               </span>
-              <span className="px-1.5 py-0.2 bg-rose-500/20 text-rose-300 font-mono text-[9px] font-bold rounded">
-                -{pointsDeducted} PTS
+              <span className="px-1.5 py-0.5 bg-rose-500/25 text-rose-200 font-mono text-[10px] font-bold rounded">
+                -{pointsDeducted} Poin
               </span>
             </div>
-            <p className="text-xs text-zinc-200 mt-0.5 leading-snug">
-              <strong className="text-white font-bold">{attackerName}</strong>{' '}
-              {isSiphon
-                ? `mencuri ${pointsDeducted} poin dan mentransfer ke skomya!`
-                : `mengurangi ${pointsDeducted} poin dari total skormu!`}
+            <p className="text-xs text-slate-200 mt-0.5 leading-snug">
+              <strong className="text-white">{attackerName}</strong>{' '}
+              {isSteal
+                ? `mengambil ${pointsDeducted} poin dan menambahkannya ke skornya.`
+                : `mengurangi ${pointsDeducted} poin dari skormu.`}
             </p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={onClose}
-          className="text-zinc-400 hover:text-white p-1 transition-colors flex-shrink-0"
+          className="text-slate-300 hover:text-white p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center shrink-0"
           aria-label="Tutup notifikasi"
         >
           <X className="w-4 h-4" />

@@ -3,6 +3,7 @@
 import { ChallengeWithAnswer } from '@/lib/types';
 import { isSupabaseConfigured, mockDb } from '@/lib/mockDb';
 import { createAdminClient } from '@/lib/supabase/server';
+import { requireAdminAuth } from '@/lib/adminAuth';
 
 export async function getAdminChallenges(): Promise<{
   success: boolean;
@@ -10,6 +11,10 @@ export async function getAdminChallenges(): Promise<{
   error?: string;
 }> {
   try {
+    const auth = requireAdminAuth();
+    if (!auth.authorized) {
+      return { success: false, challenges: [], error: auth.error };
+    }
     if (!isSupabaseConfigured()) {
       return { success: true, challenges: mockDb.getAllChallenges() };
     }
@@ -37,6 +42,10 @@ export async function saveChallenge(challenge: Omit<ChallengeWithAnswer, 'id'> &
   error?: string;
 }> {
   try {
+    const auth = requireAdminAuth();
+    if (!auth.authorized) {
+      return { success: false, error: auth.error };
+    }
     if (!isSupabaseConfigured()) {
       if (challenge.id) {
         const updated = mockDb.updateChallenge(challenge.id, challenge);
@@ -98,6 +107,10 @@ export async function deleteChallenge(id: number): Promise<{
   error?: string;
 }> {
   try {
+    const auth = requireAdminAuth();
+    if (!auth.authorized) {
+      return { success: false, error: auth.error };
+    }
     if (!isSupabaseConfigured()) {
       const ok = mockDb.deleteChallenge(id);
       return { success: ok };

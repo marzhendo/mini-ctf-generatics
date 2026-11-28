@@ -8,6 +8,7 @@ import { getChallenge } from '@/app/actions/getChallenge';
 import { submitFlag } from '@/app/actions/submitFlag';
 import { claimAirDrop } from '@/app/actions/claimAirDrop';
 import { getEventState } from '@/app/actions/getEventState';
+import { verifyParticipantSession } from '@/app/actions/participantSession';
 import { ArenaHeader } from '@/components/arena/ArenaHeader';
 import { AirDropBanner } from '@/components/arena/AirDropBanner';
 import { ChallengeTerminal } from '@/components/arena/ChallengeTerminal';
@@ -78,8 +79,9 @@ export default function ArenaPage() {
       return;
     }
 
+    let parsedUser: User;
     try {
-      const parsedUser = JSON.parse(savedUserJson) as User;
+      parsedUser = JSON.parse(savedUserJson) as User;
       setUser(parsedUser);
 
       // Check initial frozen state
@@ -95,9 +97,24 @@ export default function ArenaPage() {
       return;
     }
 
-    // Verify if event is running
+    // Verify participant session & event state
     async function verifyEventState() {
-      const stateRes = await getEventState();
+      const [sessionRes, stateRes] = await Promise.all([
+        verifyParticipantSession(parsedUser.id),
+        getEventState(),
+      ]);
+
+      if (!sessionRes.exists) {
+        localStorage.removeItem('nexus_user');
+        router.replace('/');
+        return;
+      }
+
+      if (sessionRes.user) {
+        setUser(sessionRes.user);
+        localStorage.setItem('nexus_user', JSON.stringify(sessionRes.user));
+      }
+
       if (stateRes.success) {
         if (stateRes.state.status === 'WAITING') {
           router.replace('/lobby');
@@ -401,13 +418,15 @@ export default function ArenaPage() {
     localStorage.setItem('nexus_user', JSON.stringify(updatedUser));
   };
 
-  // If user has concluded all 10 nodes, show EndGameScorecard
+  // If user has concluded all 10 challenges, show EndGameScorecard
   if (user && user.current_level > 10) {
     return (
-      <main className="w-full max-w-[440px] min-h-screen bg-[#080A0F] flex flex-col relative subtle-grid border-x border-white/10 shadow-2xl">
+      <main className="w-full max-w-[460px] min-h-[100dvh] bg-[#111827] flex flex-col relative">
         <EndGameScorecard
           userId={user.id}
           userName={user.name}
+          avatarId={user.avatar_id}
+          avatarColor={user.avatar_color}
           finalScore={user.score}
         />
       </main>
@@ -415,12 +434,14 @@ export default function ArenaPage() {
   }
 
   return (
-    <div className="w-full max-w-[440px] min-h-screen bg-[#080A0F] flex flex-col relative subtle-grid border-x border-white/10 shadow-2xl pb-10">
+    <div className="w-full max-w-[460px] min-h-[100dvh] bg-[#111827] flex flex-col relative pb-10">
       {/* Main Dynamic Content Canvas */}
-      <main className="flex-1 flex flex-col pt-14 px-4 space-y-3.5 z-10">
+      <main className="flex-1 flex flex-col pt-16 px-4 space-y-3.5 z-10">
         {/* Sticky Telemetry HUD */}
         <ArenaHeader
           userName={user?.name || 'Peserta'}
+          avatarId={user?.avatar_id}
+          avatarColor={user?.avatar_color}
           score={user?.score ?? 0}
           currentLevel={user?.current_level ?? 1}
           timeLeftFormatted={formatTimer(secondsRemaining)}

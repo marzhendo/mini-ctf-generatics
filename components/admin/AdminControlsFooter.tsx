@@ -68,13 +68,9 @@ export function AdminControlsFooter({
     <footer className="w-full z-40 flex flex-col sm:flex-row justify-between items-center px-5 py-2.5 border-t border-white/10 bg-[#080A0F] shrink-0">
       {/* Left Info */}
       <div className="flex items-center gap-3 mb-2 sm:mb-0">
-        <span className="font-sans text-xs font-semibold text-zinc-300">
-          Panel Kontrol MC &amp; Operator Panggung
+        <span className="text-xs font-bold text-slate-200">
+          Kontrol Panggung Panitia
         </span>
-        <div className="hidden md:flex items-center gap-2 text-zinc-500 font-mono text-xs">
-          <span>•</span>
-          <span>Sesi: CTF-AUDITORIUM-2026</span>
-        </div>
       </div>
 
       {/* Action Buttons */}
