@@ -47,6 +47,7 @@ export async function getEventState(): Promise<{ success: boolean; state: EventS
         seconds_remaining: calculatedSeconds,
         started_at: data.started_at,
         stopped_at: data.stopped_at,
+        active_air_drop: data.active_air_drop ?? null,
         updated_at: data.updated_at,
       },
     };

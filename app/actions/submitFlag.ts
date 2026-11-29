@@ -3,6 +3,7 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { SubmitFlagResult } from '@/lib/types';
 import { isSupabaseConfigured, mockDb } from '@/lib/mockDb';
+import { archiveActiveMatchSnapshot } from '@/lib/matchArchiveService';
 
 interface SubmitFlagParams {
   userId: string;
@@ -184,6 +185,69 @@ export async function submitFlag({
       }
     }
 
+    // 9. Cek apakah seluruh peserta telah menyelesaikan seluruh 10 soal
+    let allParticipantsFinished = false;
+    if (nextLevel > 10) {
+      try {
+        const { data: eventData } = await supabase
+          .from('event_state')
+          .select('status')
+          .eq('id', 'current')
+          .maybeSingle();
+
+        if (eventData?.status === 'RUNNING') {
+          const [{ count: unfinishedCount }, { count: totalUsersCount }] = await Promise.all([
+            supabase
+              .from('users')
+              .select('id', { count: 'exact', head: true })
+              .lte('current_level', 10),
+            supabase.from('users').select('id', { count: 'exact', head: true }),
+          ]);
+
+          if ((totalUsersCount ?? 0) > 0 && (unfinishedCount ?? 0) === 0) {
+            allParticipantsFinished = true;
+            const nowIso = new Date().toISOString();
+
+            await supabase
+              .from('event_state')
+              .upsert({
+                id: 'current',
+                status: 'STOPPED',
+                seconds_remaining: 0,
+                stopped_at: nowIso,
+                updated_at: nowIso,
+              });
+
+            await supabase.from('battle_events').insert({
+              event_type: 'SKILL_EXECUTED',
+              actor_id: userId,
+              description:
+                'Seluruh peserta telah menyelesaikan 10 soal. Pertandingan selesai otomatis!',
+            });
+
+            await archiveActiveMatchSnapshot({ supabase });
+
+            try {
+              const channel = supabase.channel('ctf_arena');
+              await channel.send({
+                type: 'broadcast',
+                event: 'EVENT_STOPPED',
+                payload: {
+                  reason: 'ALL_FINISHED',
+                  seconds_remaining: 0,
+                  stopped_at: nowIso,
+                },
+              });
+            } catch {
+              // Broadcast fallback
+            }
+          }
+        }
+      } catch {
+        // Non-blocking auto-finish check
+      }
+    }
+
     return {
       success: true,
       is_correct: isCorrect,
@@ -192,6 +256,7 @@ export async function submitFlag({
       streak_multiplier: streakMultiplier,
       new_score: newScore,
       next_level: nextLevel,
+      all_participants_finished: allParticipantsFinished,
       message: isCorrect
         ? `Jawaban Benar! +${pointsAwarded} Poin`
         : 'Jawaban Kurang Tepat. Level hangus (0 Poin)',

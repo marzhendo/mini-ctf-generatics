@@ -18,7 +18,7 @@ export function TopThreePodium({ topUsers }: TopThreePodiumProps) {
   return (
     <section className="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0">
       {/* 2ND PLACE */}
-      <div className="dev-card bg-[#1D273B] border-slate-300/30 p-3.5 flex items-center justify-between gap-2 shadow-lg">
+      <div className="order-2 md:order-1 dev-card bg-[#1D273B] border-slate-300/30 p-3.5 flex items-center justify-between gap-2 shadow-lg">
         <div className="flex items-center gap-3 min-w-0">
           {rank2 ? (
             <ChibiAvatar avatarId={rank2.avatar_id} bgColor={rank2.avatar_color} size={46} />
@@ -72,7 +72,7 @@ export function TopThreePodium({ topUsers }: TopThreePodiumProps) {
       </div>
 
       {/* 1ST PLACE */}
-      <div className="dev-card bg-[#24314A] border-amber-400/60 p-4 flex items-center justify-between gap-2 shadow-xl ring-1 ring-amber-400/25">
+      <div className="order-1 md:order-2 dev-card bg-[#24314A] border-amber-400/60 p-4 flex items-center justify-between gap-2 shadow-xl ring-1 ring-amber-400/25">
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative shrink-0">
             {rank1 ? (
@@ -129,7 +129,7 @@ export function TopThreePodium({ topUsers }: TopThreePodiumProps) {
       </div>
 
       {/* 3RD PLACE */}
-      <div className="dev-card bg-[#1D273B] border-amber-600/40 p-3.5 flex items-center justify-between gap-2 shadow-lg">
+      <div className="order-3 dev-card bg-[#1D273B] border-amber-600/40 p-3.5 flex items-center justify-between gap-2 shadow-lg">
         <div className="flex items-center gap-3 min-w-0">
           {rank3 ? (
             <ChibiAvatar avatarId={rank3.avatar_id} bgColor={rank3.avatar_color} size={46} />

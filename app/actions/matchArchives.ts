@@ -1,14 +1,53 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured, mockDb } from '@/lib/mockDb';
 import { requireAdminAuth } from '@/lib/adminAuth';
+import { archiveActiveMatchSnapshot } from '@/lib/matchArchiveService';
 import { MatchArchive, ArchivedStanding } from '@/lib/types';
 import { DEFAULT_AVATAR_ID, DEFAULT_AVATAR_COLOR } from '@/lib/avatars';
+
+function safeRevalidate() {
+  try {
+    revalidatePath('/history');
+    revalidatePath('/admin/manage');
+  } catch {
+    // Ignore outside HTTP request scope
+  }
+}
+
+export async function archiveCurrentMatch(eventTitle?: string): Promise<{
+  success: boolean;
+  archivedCount: number;
+  archive?: MatchArchive | null;
+  migrationPending?: boolean;
+  error?: string;
+}> {
+  try {
+    const auth = requireAdminAuth();
+    if (!auth.authorized) {
+      return { success: false, archivedCount: 0, error: auth.error };
+    }
+
+    const res = await archiveActiveMatchSnapshot({ customTitle: eventTitle });
+    return {
+      success: !res.tableMissing && !res.error,
+      archivedCount: res.archivedCount,
+      archive: res.archive,
+      migrationPending: res.tableMissing,
+      error: res.error,
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Gagal mengarsipkan pertandingan aktif.';
+    return { success: false, archivedCount: 0, error: message };
+  }
+}
 
 export async function getMatchArchives(): Promise<{
   success: boolean;
   archives: MatchArchive[];
+  migrationPending?: boolean;
   error?: string;
 }> {
   try {
@@ -25,7 +64,7 @@ export async function getMatchArchives(): Promise<{
     if (error) {
       // Graceful fallback if match_archives migration hasn't been executed yet
       if (error.code === '42P01' || error.message.includes('match_archives')) {
-        return { success: true, archives: [] };
+        return { success: true, archives: [], migrationPending: true };
       }
       return { success: false, archives: [], error: error.message };
     }
@@ -124,6 +163,7 @@ export async function saveManualArchive(input: SaveManualArchiveInput): Promise<
       return { success: false, error: error?.message || 'Gagal menyimpan arsip.' };
     }
 
+    safeRevalidate();
     return { success: true, archive: data as MatchArchive };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Gagal menyimpan arsip.';
@@ -147,6 +187,7 @@ export async function deleteMatchArchive(id: string): Promise<{
 
     if (!isSupabaseConfigured()) {
       const ok = mockDb.deleteMatchArchive(id);
+      if (ok) safeRevalidate();
       return { success: ok };
     }
 
@@ -156,6 +197,7 @@ export async function deleteMatchArchive(id: string): Promise<{
       return { success: false, error: error.message };
     }
 
+    safeRevalidate();
     return { success: true };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Gagal menghapus arsip.';

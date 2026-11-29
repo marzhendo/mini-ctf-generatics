@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Trophy, Star, X, Medal } from 'lucide-react';
+import { Trophy, Star, X, Medal, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { LeaderboardUser } from '@/lib/types';
 import { ChibiAvatar } from '@/components/ui/ChibiAvatar';
+import { archiveCurrentMatch } from '@/app/actions/matchArchives';
 
 interface WinnerRevealModalProps {
   isOpen: boolean;
@@ -17,6 +18,30 @@ export function WinnerRevealModal({
   onClose,
   topUsers,
 }: WinnerRevealModalProps) {
+  const [archiveStatus, setArchiveStatus] = useState<'idle' | 'saved' | 'migration_pending' | 'error'>('idle');
+
+  useEffect(() => {
+    if (!isOpen || topUsers.length === 0) return;
+
+    let active = true;
+    async function persistSnapshot() {
+      const res = await archiveCurrentMatch();
+      if (!active) return;
+      if (res.migrationPending) {
+        setArchiveStatus('migration_pending');
+      } else if (res.success) {
+        setArchiveStatus('saved');
+      } else {
+        setArchiveStatus('error');
+      }
+    }
+    persistSnapshot();
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, topUsers.length]);
+
   if (!isOpen) return null;
 
   const first = topUsers[0] || null;
@@ -24,7 +49,12 @@ export function WinnerRevealModal({
   const third = topUsers[2] || null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pengumuman Pemenang Mini CTF"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+    >
       <div className="w-full max-w-[700px] dev-card bg-[#1D273B] border-amber-400/40 rounded-2xl p-6 relative text-center space-y-6 shadow-2xl">
         <button
           type="button"
@@ -110,6 +140,19 @@ export function WinnerRevealModal({
             </div>
           </div>
         </div>
+
+        {archiveStatus === 'saved' && (
+          <div className="flex items-center justify-center gap-1.5 text-xs text-[#A3EA2A] font-semibold">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Klasemen &amp; juara otomatis tersimpan ke Riwayat Juara.</span>
+          </div>
+        )}
+        {archiveStatus === 'migration_pending' && (
+          <div className="flex items-center justify-center gap-1.5 text-xs text-amber-300 font-semibold">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>Tabel match_archives belum dibuat di Supabase — jalankan migrasi SQL agar arsip permanen tersimpan.</span>
+          </div>
+        )}
 
         <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
           <Link

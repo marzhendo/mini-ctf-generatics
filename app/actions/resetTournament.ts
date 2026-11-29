@@ -3,8 +3,7 @@
 import { isSupabaseConfigured, mockDb } from '@/lib/mockDb';
 import { createAdminClient } from '@/lib/supabase/server';
 import { requireAdminAuth } from '@/lib/adminAuth';
-import { ArchivedStanding } from '@/lib/types';
-import { DEFAULT_AVATAR_ID, DEFAULT_AVATAR_COLOR } from '@/lib/avatars';
+import { archiveActiveMatchSnapshot } from '@/lib/matchArchiveService';
 
 export interface ResetTournamentInput {
   mode: 'ALL_USERS' | 'SCORES_ONLY';
@@ -48,60 +47,13 @@ export async function resetTournament(
     const supabase = createAdminClient();
     let archivedCount = 0;
 
-    // 0. Auto-archive active standings before deleting records
+    // 0. Auto-archive active standings before deleting records (idempotent per match session)
     if (!skipArchive) {
-      const [{ data: usersData }, { data: subsData }, { data: eventData }] = await Promise.all([
-        supabase
-          .from('users')
-          .select('*')
-          .order('score', { ascending: false })
-          .order('created_at', { ascending: true }),
-        supabase.from('submissions').select('user_id, is_correct'),
-        supabase.from('event_state').select('duration_minutes').eq('id', 'current').single(),
-      ]);
-
-      if (usersData && usersData.length > 0) {
-        const countsMap = new Map<string, { correct: number; wrong: number }>();
-        (subsData || []).forEach((s) => {
-          const entry = countsMap.get(s.user_id) || { correct: 0, wrong: 0 };
-          if (s.is_correct) entry.correct++;
-          else entry.wrong++;
-          countsMap.set(s.user_id, entry);
-        });
-
-        const standings: ArchivedStanding[] = usersData.map((u, idx) => {
-          const counts = countsMap.get(u.id) || { correct: 0, wrong: 0 };
-          return {
-            rank: idx + 1,
-            name: u.name,
-            avatar_id: u.avatar_id || DEFAULT_AVATAR_ID,
-            avatar_color: u.avatar_color || DEFAULT_AVATAR_COLOR,
-            score: u.score ?? 0,
-            correct_count: counts.correct,
-            wrong_count: counts.wrong,
-            finished: (u.current_level ?? 1) > 10,
-          };
-        });
-
-        const defaultTitle = `Mini CTF Generatics • ${new Date().toLocaleDateString('id-ID', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        })}`;
-
-        const { error: archiveErr } = await supabase.from('match_archives').insert({
-          event_title: (customTitle || '').trim() || defaultTitle,
-          event_date: new Date().toISOString(),
-          duration_minutes: eventData?.duration_minutes || 30,
-          total_participants: standings.length,
-          standings,
-          is_manual: false,
-        });
-
-        if (!archiveErr) {
-          archivedCount = standings.length;
-        }
-      }
+      const archiveRes = await archiveActiveMatchSnapshot({
+        customTitle,
+        supabase,
+      });
+      archivedCount = archiveRes.archivedCount;
     }
 
     if (mode === 'ALL_USERS') {
@@ -119,6 +71,7 @@ export async function resetTournament(
         seconds_remaining: 1800,
         started_at: null,
         stopped_at: null,
+        active_air_drop: null,
         updated_at: new Date().toISOString(),
       });
     } else {
@@ -145,6 +98,7 @@ export async function resetTournament(
         seconds_remaining: 1800,
         started_at: null,
         stopped_at: null,
+        active_air_drop: null,
         updated_at: new Date().toISOString(),
       });
     }

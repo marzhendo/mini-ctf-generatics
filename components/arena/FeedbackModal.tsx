@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, XCircle, ArrowRight, Zap, Flame } from 'lucide-react';
 import { sound } from '@/lib/audio';
 
@@ -26,19 +26,36 @@ export function FeedbackModal({
   onAdvance,
 }: FeedbackModalProps) {
   const [secondsRemaining, setSecondsRemaining] = useState(4);
+  const onAdvanceRef = useRef(onAdvance);
+  const hasPlayedAudioRef = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    onAdvanceRef.current = onAdvance;
+  }, [onAdvance]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      hasPlayedAudioRef.current = false;
+      return;
+    }
+
+    if (!hasPlayedAudioRef.current) {
+      hasPlayedAudioRef.current = true;
+      if (isCorrect) {
+        sound.playSuccess();
+      } else {
+        sound.playError();
+      }
+    }
 
     if (isCorrect) {
-      sound.playSuccess();
       setSecondsRemaining(4);
 
       const interval = setInterval(() => {
         setSecondsRemaining((prev) => {
           if (prev <= 1) {
             clearInterval(interval);
-            onAdvance();
+            onAdvanceRef.current();
             return 0;
           }
           return prev - 1;
@@ -46,10 +63,8 @@ export function FeedbackModal({
       }, 1000);
 
       return () => clearInterval(interval);
-    } else {
-      sound.playError();
     }
-  }, [isOpen, isCorrect, onAdvance]);
+  }, [isOpen, isCorrect]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -57,13 +72,13 @@ export function FeedbackModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        onAdvance();
+        onAdvanceRef.current();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onAdvance]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

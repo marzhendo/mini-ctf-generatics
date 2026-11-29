@@ -154,7 +154,12 @@ export default function QuestionAnalysisModal({ isOpen, onClose }: QuestionAnaly
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 font-sans">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Analisis Soal dan Jawaban"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 font-sans"
+    >
       <div className="w-full max-w-6xl h-[90dvh] bg-[#161E2D] border border-white/15 rounded-2xl flex flex-col overflow-hidden shadow-2xl relative">
         
         {/* MODAL HEADER */}

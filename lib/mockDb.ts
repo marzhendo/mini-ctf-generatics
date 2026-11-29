@@ -321,23 +321,64 @@ export const mockDb = {
     };
   },
 
-  updateEventState(partial: Partial<EventState>): EventState {
+  updateEventState(
+    partial: Partial<EventState> & { add_minutes?: number; force_restart?: boolean }
+  ): EventState {
     const db = getMockDb();
-    if (partial.status === 'RUNNING') {
-      partial.started_at = partial.started_at || new Date().toISOString();
-      const dur = partial.duration_minutes || db.eventState.duration_minutes || 30;
-      partial.duration_minutes = dur;
-      partial.seconds_remaining = dur * 60;
+    const prev = this.getEventState();
+    const { add_minutes, force_restart, ...cleanPartial } = partial;
+
+    if (typeof add_minutes === 'number' && add_minutes !== 0) {
+      const nextDuration = Math.max(1, (db.eventState.duration_minutes || 30) + add_minutes);
+      const nextRemaining = Math.max(0, (prev.seconds_remaining || 0) + add_minutes * 60);
+      db.eventState = {
+        ...db.eventState,
+        duration_minutes: nextDuration,
+        seconds_remaining: nextRemaining,
+        updated_at: new Date().toISOString(),
+      };
+      return this.getEventState();
     }
+
+    if (cleanPartial.status === 'PAUSED') {
+      cleanPartial.seconds_remaining =
+        cleanPartial.seconds_remaining !== undefined
+          ? cleanPartial.seconds_remaining
+          : prev.seconds_remaining;
+    } else if (cleanPartial.status === 'RUNNING') {
+      const isResumingFromPause = prev.status === 'PAUSED' && !force_restart;
+      if (isResumingFromPause) {
+        const dur = db.eventState.duration_minutes || 30;
+        const rem = Math.max(0, prev.seconds_remaining ?? dur * 60);
+        const elapsedMs = Math.max(0, (dur * 60 - rem) * 1000);
+        cleanPartial.started_at = new Date(Date.now() - elapsedMs).toISOString();
+        cleanPartial.duration_minutes = dur;
+        cleanPartial.seconds_remaining = rem;
+      } else {
+        cleanPartial.started_at = cleanPartial.started_at || new Date().toISOString();
+        const dur = cleanPartial.duration_minutes || db.eventState.duration_minutes || 30;
+        cleanPartial.duration_minutes = dur;
+        cleanPartial.seconds_remaining = dur * 60;
+      }
+    } else if (cleanPartial.status === 'STOPPED') {
+      cleanPartial.stopped_at = cleanPartial.stopped_at || new Date().toISOString();
+      if (cleanPartial.seconds_remaining === undefined) {
+        cleanPartial.seconds_remaining = prev.seconds_remaining;
+      }
+    }
+
     db.eventState = {
       ...db.eventState,
-      ...partial,
+      ...cleanPartial,
       updated_at: new Date().toISOString(),
     };
-    return db.eventState;
+    if (cleanPartial.status === 'STOPPED') {
+      this.archiveActiveMatchSnapshot();
+    }
+    return this.getEventState();
   },
 
-  buildArchiveSnapshot(eventTitle?: string): MatchArchive | null {
+  archiveActiveMatchSnapshot(eventTitle?: string): MatchArchive | null {
     const db = getMockDb();
     if (db.users.length === 0) return null;
 
@@ -358,6 +399,24 @@ export const mockDb = {
         finished: u.current_level > 10,
       };
     });
+
+    const sessionAnchor = db.eventState.started_at || db.eventState.stopped_at || null;
+    const latestAuto = db.matchArchives.find((a) => !a.is_manual);
+
+    if (
+      latestAuto &&
+      sessionAnchor &&
+      new Date(latestAuto.created_at).getTime() >= new Date(sessionAnchor).getTime()
+    ) {
+      latestAuto.event_date = new Date().toISOString();
+      latestAuto.duration_minutes = db.eventState.duration_minutes || 30;
+      latestAuto.total_participants = standings.length;
+      latestAuto.standings = standings;
+      if (eventTitle?.trim()) {
+        latestAuto.event_title = eventTitle.trim();
+      }
+      return latestAuto;
+    }
 
     const archive: MatchArchive = {
       id: `arch-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -380,6 +439,10 @@ export const mockDb = {
     return archive;
   },
 
+  buildArchiveSnapshot(eventTitle?: string): MatchArchive | null {
+    return this.archiveActiveMatchSnapshot(eventTitle);
+  },
+
   resetTournament(
     mode: 'ALL_USERS' | 'SCORES_ONLY',
     options?: { skipArchive?: boolean; eventTitle?: string }
@@ -388,7 +451,7 @@ export const mockDb = {
     let archived: MatchArchive | null = null;
 
     if (!options?.skipArchive && db.users.length > 0) {
-      archived = this.buildArchiveSnapshot(options?.eventTitle);
+      archived = this.archiveActiveMatchSnapshot(options?.eventTitle);
     }
 
     if (mode === 'ALL_USERS') {
@@ -663,6 +726,32 @@ export const mockDb = {
       });
     }
 
+    let allParticipantsFinished = false;
+    if (
+      user.current_level > 10 &&
+      db.eventState.status === 'RUNNING' &&
+      db.users.length > 0 &&
+      db.users.every((u) => u.current_level > 10)
+    ) {
+      allParticipantsFinished = true;
+      const nowIso = new Date().toISOString();
+      db.eventState = {
+        ...db.eventState,
+        status: 'STOPPED',
+        seconds_remaining: 0,
+        stopped_at: nowIso,
+        updated_at: nowIso,
+      };
+      db.battleEvents.unshift({
+        id: `evt-${Date.now()}-finish`,
+        event_type: 'SKILL_EXECUTED',
+        actor_id: user.id,
+        description: 'Seluruh peserta telah menyelesaikan 10 soal. Pertandingan selesai otomatis!',
+        created_at: nowIso,
+      });
+      this.archiveActiveMatchSnapshot();
+    }
+
     return {
       success: true,
       is_correct: isCorrect,
@@ -671,6 +760,7 @@ export const mockDb = {
       streak_multiplier: streakMultiplier,
       new_score: user.score,
       next_level: user.current_level,
+      all_participants_finished: allParticipantsFinished,
     };
   },
 
@@ -877,6 +967,42 @@ export const mockDb = {
       remaining_claims: activeDrop.remaining_claims,
       is_exhausted: activeDrop.remaining_claims === 0,
     };
+  },
+
+  adjustParticipantScore(userId: string, delta: number, reason?: string) {
+    const db = getMockDb();
+    const user = db.users.find((u) => u.id === userId);
+    if (!user) return { success: false, error: 'Peserta tidak ditemukan.' };
+
+    user.score = Math.max(0, (user.score || 0) + delta);
+    const signLabel = delta > 0 ? `+${delta}` : `${delta}`;
+    db.battleEvents.unshift({
+      id: `evt-${Date.now()}`,
+      event_type: 'SKILL_EXECUTED',
+      actor_id: userId,
+      description: `Panitia menyesuaikan skor ${user.name} (${signLabel} Poin)${
+        reason?.trim() ? `: ${reason.trim()}` : ''
+      }.`,
+      created_at: new Date().toISOString(),
+    });
+    return { success: true, newScore: user.score };
+  },
+
+  unfreezeParticipant(userId: string) {
+    const db = getMockDb();
+    const user = db.users.find((u) => u.id === userId);
+    if (!user) return { success: false, error: 'Peserta tidak ditemukan.' };
+    user.frozen_until = null;
+    return { success: true };
+  },
+
+  kickParticipant(userId: string) {
+    const db = getMockDb();
+    const idx = db.users.findIndex((u) => u.id === userId);
+    if (idx === -1) return { success: false, error: 'Peserta tidak ditemukan.' };
+    db.users.splice(idx, 1);
+    db.submissions = db.submissions.filter((s) => s.user_id !== userId);
+    return { success: true };
   },
 
   getBattleEvents(limit = 25): BattleEvent[] {

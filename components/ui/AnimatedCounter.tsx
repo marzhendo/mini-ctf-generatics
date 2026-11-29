@@ -19,26 +19,26 @@ export function AnimatedCounter({
 }: AnimatedCounterProps) {
   const [displayValue, setDisplayValue] = useState(value);
   const [isFlashing, setIsFlashing] = useState(false);
-  const prevValueRef = useRef(value);
+  const currentValueRef = useRef(value);
   const animationFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const startValue = prevValueRef.current;
+    const startValue = currentValueRef.current;
     const targetValue = value;
 
     if (startValue === targetValue) return;
 
     // Check for reduced motion preference
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      currentValueRef.current = targetValue;
       setDisplayValue(targetValue);
-      prevValueRef.current = targetValue;
       return;
     }
 
+    let flashTimer: ReturnType<typeof setTimeout> | null = null;
     if (targetValue > startValue) {
       setIsFlashing(true);
-      const timer = setTimeout(() => setIsFlashing(false), duration + 100);
-      return () => clearTimeout(timer);
+      flashTimer = setTimeout(() => setIsFlashing(false), duration + 100);
     }
 
     const startTime = performance.now();
@@ -51,19 +51,23 @@ export function AnimatedCounter({
       const easeProgress = 1 - Math.pow(1 - progress, 3);
       const current = Math.round(startValue + (targetValue - startValue) * easeProgress);
 
+      currentValueRef.current = current;
       setDisplayValue(current);
 
       if (progress < 1) {
         animationFrameRef.current = requestAnimationFrame(animate);
       } else {
+        currentValueRef.current = targetValue;
         setDisplayValue(targetValue);
-        prevValueRef.current = targetValue;
       }
     };
 
     animationFrameRef.current = requestAnimationFrame(animate);
 
     return () => {
+      if (flashTimer) {
+        clearTimeout(flashTimer);
+      }
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
       }

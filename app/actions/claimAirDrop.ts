@@ -25,23 +25,66 @@ export async function claimAirDrop(
 
     const supabase = createAdminClient();
 
-    // 1. Fetch current event_state
+    // 1. Fetch current event_state.active_air_drop, with fallback to recent battle_events AIR_DROP payload
     const { data: stateData, error: stateError } = await supabase
       .from('event_state')
       .select('active_air_drop')
       .eq('id', 'current')
-      .single();
+      .maybeSingle();
 
-    if (stateError || !stateData?.active_air_drop) {
+    let activeDrop = (!stateError ? stateData?.active_air_drop : null) as {
+      id: string;
+      max_claims?: number;
+      claimed_by?: string[];
+      remaining_claims?: number;
+      created_at?: string;
+    } | null;
+
+    let backupEventId: string | null = null;
+    let backupPayload: Record<string, unknown> | null = null;
+
+    if (!activeDrop) {
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      const { data: latestDropEvent } = await supabase
+        .from('battle_events')
+        .select('id, payload, created_at')
+        .eq('event_type', 'AIR_DROP')
+        .gte('created_at', fiveMinutesAgo)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (latestDropEvent?.payload) {
+        const p = latestDropEvent.payload as {
+          airDropId?: string;
+          max_claims?: number;
+          claimed_by?: string[];
+          remaining_claims?: number;
+          timestamp?: string;
+        };
+        if (p.airDropId) {
+          backupEventId = latestDropEvent.id;
+          backupPayload = latestDropEvent.payload as Record<string, unknown>;
+          activeDrop = {
+            id: p.airDropId,
+            max_claims: p.max_claims ?? 3,
+            claimed_by: Array.isArray(p.claimed_by) ? [...p.claimed_by] : [],
+            remaining_claims: p.remaining_claims ?? p.max_claims ?? 3,
+            created_at: p.timestamp || latestDropEvent.created_at,
+          };
+        }
+      }
+    }
+
+    if (!activeDrop) {
       return { success: false, error: 'Tidak ada Air Drop aktif saat ini.' };
     }
 
-    const activeDrop = stateData.active_air_drop;
     if (airDropId && activeDrop.id !== airDropId) {
       return { success: false, error: 'Air Drop ini sudah kadaluarsa.' };
     }
 
-    const claimedBy: string[] = activeDrop.claimed_by || [];
+    const claimedBy: string[] = [...(activeDrop.claimed_by || [])];
 
     // Already claimed by this user?
     if (claimedBy.includes(userId)) {
@@ -74,10 +117,25 @@ export async function claimAirDrop(
       remaining_claims: remainingClaims,
     };
 
-    await supabase
-      .from('event_state')
-      .update({ active_air_drop: updatedDrop })
-      .eq('id', 'current');
+    if (!stateError && stateData?.active_air_drop) {
+      await supabase
+        .from('event_state')
+        .update({ active_air_drop: updatedDrop })
+        .eq('id', 'current');
+    }
+
+    if (backupEventId && backupPayload) {
+      await supabase
+        .from('battle_events')
+        .update({
+          payload: {
+            ...backupPayload,
+            claimed_by: claimedBy,
+            remaining_claims: remainingClaims,
+          },
+        })
+        .eq('id', backupEventId);
+    }
 
     // Fetch user name
     const { data: userData } = await supabase

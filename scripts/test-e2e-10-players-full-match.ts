@@ -214,6 +214,23 @@ async function runFullTenPlayerSimulation() {
   }
   console.log('  ✅ Semua 10 peserta berhasil menyelesaikan 10 dari 10 soal.\n');
 
+  // 6b. Verifikasi pertandingan otomatis selesai & terarsipkan begitu seluruh peserta tuntas 10/10
+  const postFinishState = await getEventState();
+  assert.strictEqual(
+    postFinishState.state.status,
+    'STOPPED',
+    'Pertandingan wajib otomatis berstatus STOPPED saat seluruh peserta selesai'
+  );
+  assert.strictEqual(postFinishState.state.seconds_remaining, 0);
+
+  const autoArchiveBeforeReset = await getMatchArchives();
+  assert.ok(
+    autoArchiveBeforeReset.archives.length >= 1,
+    'Arsip Juara wajib otomatis tersimpan segera setelah pertandingan selesai (sebelum Reset)'
+  );
+  const archiveCountAfterAutoFinish = autoArchiveBeforeReset.archives.length;
+  console.log('  ✅ Auto-Finish & Auto-Archive aktif otomatis saat seluruh 10 peserta selesai.\n');
+
   // 7. Cek Podium Klasemen Akhir & Pemenang Resmi (Juara 1, 2, 3)
   console.log('👉 [Fase 7] Menentukan Pemenang (Juara 1, 2, 3) & Verifikasi Hasil Akhir...');
   const finalLeaderboard = await getLeaderboard();
@@ -270,8 +287,13 @@ async function runFullTenPlayerSimulation() {
   const oldSession = await verifyParticipantSession(juara1.id);
   assert.strictEqual(oldSession.exists, false);
 
-  // Pastikan arsip muncul di /history (getMatchArchives) dengan Juara 1, 2, 3 lengkap
+  // Pastikan arsip muncul di /history (getMatchArchives) tanpa duplikasi sesi & dengan Juara 1, 2, 3 lengkap
   const archivesRes = await getMatchArchives();
+  assert.strictEqual(
+    archivesRes.archives.length,
+    archiveCountAfterAutoFinish,
+    'Reset tidak boleh membuat duplikat arsip untuk sesi pertandingan yang sama'
+  );
   const savedArch = archivesRes.archives.find((a) => a.event_title === archiveTitle);
   assert.ok(savedArch, 'Arsip pertandingan harus tersimpan permanen');
   assert.strictEqual(savedArch.total_participants, 10);

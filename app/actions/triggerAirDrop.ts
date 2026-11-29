@@ -20,38 +20,46 @@ export async function triggerAirDrop(): Promise<{
 
     const supabase = createAdminClient();
     const airDropId = `ad-${Date.now()}`;
+    const createdAt = new Date().toISOString();
     const activeDropData = {
       id: airDropId,
       max_claims: 3,
-      claimed_by: [],
+      claimed_by: [] as string[],
       remaining_claims: 3,
-      created_at: new Date().toISOString(),
+      created_at: createdAt,
     };
 
-    // 1. Update event_state active_air_drop
-    await supabase
+    // 1. Upsert event_state active_air_drop (upsert so missing 'current' row never silently drops it)
+    const { error: stateErr } = await supabase
       .from('event_state')
-      .update({ active_air_drop: activeDropData })
-      .eq('id', 'current');
+      .upsert(
+        {
+          id: 'current',
+          active_air_drop: activeDropData,
+          updated_at: createdAt,
+        },
+        { onConflict: 'id' }
+      );
 
-    // 2. Insert into battle_events
-    const { error } = await supabase
+    // 2. Insert into battle_events with full payload backup in case active_air_drop column is missing
+    const { error: eventErr } = await supabase
       .from('battle_events')
       .insert({
         event_type: 'AIR_DROP',
         description: 'Kotak Bantuan Air Drop mendarat! Tersedia untuk 3 peserta tercepat.',
         payload: {
           airDropId,
+          claimed_by: [],
           remaining_claims: 3,
           max_claims: 3,
           duration_seconds: 12,
           triggered_by: 'MC_ADMIN',
-          timestamp: new Date().toISOString(),
+          timestamp: createdAt,
         },
       });
 
-    if (error) {
-      return { success: false, error: error.message };
+    if (eventErr && stateErr) {
+      return { success: false, error: stateErr.message || eventErr.message };
     }
 
     // 3. Realtime broadcast to ctf_arena

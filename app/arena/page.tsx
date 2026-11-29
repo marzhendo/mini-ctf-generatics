@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { User, Challenge } from '@/lib/types';
@@ -32,12 +32,15 @@ export default function ArenaPage() {
   // Modal & Overlay States
   const [feedback, setFeedback] = useState<{
     isOpen: boolean;
+    answeredLevel: number;
     isCorrect: boolean;
     pointsAwarded: number;
+    hasDoublePoints?: boolean;
     streakCount?: number;
     streakMultiplier?: number;
   }>({
     isOpen: false,
+    answeredLevel: 1,
     isCorrect: false,
     pointsAwarded: 0,
   });
@@ -47,6 +50,7 @@ export default function ArenaPage() {
   const [airDropQuota, setAirDropQuota] = useState<{ remaining: number; max: number }>({ remaining: 3, max: 3 });
   const [isClaimingAirDrop, setIsClaimingAirDrop] = useState(false);
   const [airDropModalOpen, setAirDropModalOpen] = useState(false);
+  const seenAirDropIdsRef = useRef<Set<string>>(new Set());
   const [isFrozen, setIsFrozen] = useState(false);
   const [attackerName, setAttackerName] = useState('Peserta Rival');
   const [attackToast, setAttackToast] = useState<{
@@ -127,6 +131,24 @@ export default function ArenaPage() {
         if (typeof stateRes.state.seconds_remaining === 'number') {
           setSecondsRemaining(stateRes.state.seconds_remaining);
         }
+        const drop = stateRes.state.active_air_drop;
+        if (
+          drop &&
+          drop.remaining_claims > 0 &&
+          !(drop.claimed_by || []).includes(parsedUser.id) &&
+          !seenAirDropIdsRef.current.has(drop.id)
+        ) {
+          const ageMs = drop.created_at ? Date.now() - new Date(drop.created_at).getTime() : 0;
+          if (ageMs >= 0 && ageMs < 15000) {
+            seenAirDropIdsRef.current.add(drop.id);
+            setAirDropId(drop.id);
+            setAirDropQuota({
+              remaining: drop.remaining_claims,
+              max: drop.max_claims ?? 3,
+            });
+            setAirDropAvailable(true);
+          }
+        }
       }
     }
 
@@ -149,10 +171,10 @@ export default function ArenaPage() {
   }, []);
 
   useEffect(() => {
-    if (user?.current_level) {
+    if (user?.current_level && !feedback.isOpen) {
       loadChallenge(user.current_level);
     }
-  }, [user?.current_level, loadChallenge]);
+  }, [user?.current_level, feedback.isOpen, loadChallenge]);
 
   // 3. Match countdown timer interval
   useEffect(() => {
@@ -212,6 +234,25 @@ export default function ArenaPage() {
       )
       .subscribe();
 
+    const handleIncomingAirDrop = (incomingId?: string, remaining?: number, max?: number) => {
+      if (incomingId && seenAirDropIdsRef.current.has(incomingId)) {
+        if (typeof remaining === 'number') {
+          setAirDropQuota((prev) => ({ ...prev, remaining }));
+        }
+        return;
+      }
+      if (incomingId) {
+        seenAirDropIdsRef.current.add(incomingId);
+      }
+      sound.playAirDropAlert();
+      setAirDropId(incomingId || null);
+      setAirDropQuota({
+        remaining: remaining ?? 3,
+        max: max ?? 3,
+      });
+      setAirDropAvailable(true);
+    };
+
     // Channel 2: Battle events (Air drops, skill attacks)
     const battleChannel = supabase
       .channel('arena_battle_events')
@@ -225,14 +266,8 @@ export default function ArenaPage() {
         (payload) => {
           const newEvent = payload.new;
           if (newEvent.event_type === 'AIR_DROP') {
-            sound.playAirDropAlert();
             const p = newEvent.payload as { airDropId?: string; remaining_claims?: number; max_claims?: number } | undefined;
-            setAirDropId(p?.airDropId || `ad-${Date.now()}`);
-            setAirDropQuota({
-              remaining: p?.remaining_claims ?? 3,
-              max: p?.max_claims ?? 3,
-            });
-            setAirDropAvailable(true);
+            handleIncomingAirDrop(p?.airDropId, p?.remaining_claims, p?.max_claims);
           } else if (
             newEvent.event_type === 'SKILL_EXECUTED' &&
             newEvent.target_id === user.id
@@ -257,19 +292,40 @@ export default function ArenaPage() {
           }
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'event_state',
+          filter: 'id=eq.current',
+        },
+        (payload) => {
+          const st = payload.new as {
+            status?: string;
+            active_air_drop?: {
+              id?: string;
+              remaining_claims?: number;
+              max_claims?: number;
+              claimed_by?: string[];
+            } | null;
+          };
+          if (st.status === 'STOPPED') {
+            setIsEventStopped(true);
+          }
+          const drop = st.active_air_drop;
+          if (drop && drop.id && (drop.remaining_claims ?? 0) > 0 && !(drop.claimed_by || []).includes(user.id)) {
+            handleIncomingAirDrop(drop.id, drop.remaining_claims, drop.max_claims);
+          }
+        }
+      )
       .subscribe();
 
     // Channel 3: Auditorium broadcast sync (ctf_arena)
     const arenaBroadcastChannel = supabase
       .channel('ctf_arena')
       .on('broadcast', { event: 'air_drop_spawn' }, ({ payload }) => {
-        sound.playAirDropAlert();
-        setAirDropId(payload?.airDropId || `ad-${Date.now()}`);
-        setAirDropQuota({
-          remaining: payload?.remaining_claims ?? 3,
-          max: payload?.max_claims ?? 3,
-        });
-        setAirDropAvailable(true);
+        handleIncomingAirDrop(payload?.airDropId, payload?.remaining_claims, payload?.max_claims);
       })
       .on('broadcast', { event: 'air_drop_claim_update' }, ({ payload }) => {
         if (payload?.remaining_claims !== undefined) {
@@ -335,6 +391,8 @@ export default function ArenaPage() {
       }
 
       // Update local state with response
+      const answeredLevel = challenge.level;
+      const usedDoublePoints = Boolean(user.has_double_points);
       const isCorrect = res.is_correct ?? false;
       const points = res.points_awarded ?? 0;
       const nextLvl = res.next_level ?? (user.current_level + 1);
@@ -351,11 +409,13 @@ export default function ArenaPage() {
       setUser(updatedUser);
       localStorage.setItem('nexus_user', JSON.stringify(updatedUser));
 
-      // Show Feedback Modal
+      // Show Feedback Modal anchored to the level that was just submitted
       setFeedback({
         isOpen: true,
+        answeredLevel,
         isCorrect,
         pointsAwarded: points,
+        hasDoublePoints: usedDoublePoints,
         streakCount: res.streak_count,
         streakMultiplier: res.streak_multiplier,
       });
@@ -368,15 +428,9 @@ export default function ArenaPage() {
   };
 
   // 6. Advance to Next Level Handler
-  const handleAdvance = () => {
+  const handleAdvance = useCallback(() => {
     setFeedback((prev) => ({ ...prev, isOpen: false }));
-    if (!user) return;
-
-    const nextLvl = user.current_level;
-    if (nextLvl <= 10) {
-      loadChallenge(nextLvl);
-    }
-  };
+  }, []);
 
   // 7. Intercept Air Drop (Race for the 3 fastest slots)
   const handleInterceptAirDrop = async () => {
@@ -418,8 +472,8 @@ export default function ArenaPage() {
     localStorage.setItem('nexus_user', JSON.stringify(updatedUser));
   };
 
-  // If user has concluded all 10 challenges, show EndGameScorecard
-  if (user && user.current_level > 10) {
+  // If user has concluded all 10 challenges (after dismissing final feedback popup), show EndGameScorecard
+  if (user && user.current_level > 10 && !feedback.isOpen) {
     return (
       <main className="w-full max-w-[460px] min-h-[100dvh] bg-[#111827] flex flex-col relative">
         <EndGameScorecard
@@ -433,6 +487,8 @@ export default function ArenaPage() {
     );
   }
 
+  const displayedLevel = feedback.isOpen ? feedback.answeredLevel : (user?.current_level ?? 1);
+
   return (
     <div className="w-full max-w-[460px] min-h-[100dvh] bg-[#111827] flex flex-col relative pb-10">
       {/* Main Dynamic Content Canvas */}
@@ -443,7 +499,7 @@ export default function ArenaPage() {
           avatarId={user?.avatar_id}
           avatarColor={user?.avatar_color}
           score={user?.score ?? 0}
-          currentLevel={user?.current_level ?? 1}
+          currentLevel={displayedLevel}
           timeLeftFormatted={formatTimer(secondsRemaining)}
           pointsForCurrentLevel={challenge?.points ?? 100}
           hasDoublePoints={user?.has_double_points ?? false}
@@ -463,6 +519,7 @@ export default function ArenaPage() {
         {/* Air Drop Banner (Available for first 3 fastest participants) */}
         {airDropAvailable && (
           <AirDropBanner
+            key={airDropId || 'active-airdrop'}
             onIntercept={handleInterceptAirDrop}
             onExpire={() => setAirDropAvailable(false)}
             durationSeconds={12}
@@ -485,6 +542,7 @@ export default function ArenaPage() {
 
             {/* Flag / Multiple Choice Submission Input Section */}
             <FlagInputSection
+              key={challenge.level}
               onSubmit={handleFlagSubmit}
               isSubmitting={isSubmitting || isEventStopped}
               isFrozen={isFrozen || isEventStopped}
@@ -500,8 +558,8 @@ export default function ArenaPage() {
         isOpen={feedback.isOpen}
         isCorrect={feedback.isCorrect}
         pointsAwarded={feedback.pointsAwarded}
-        currentLevel={challenge?.level ?? (user?.current_level ?? 1)}
-        hasDoublePoints={user?.has_double_points}
+        currentLevel={feedback.answeredLevel}
+        hasDoublePoints={feedback.hasDoublePoints}
         streakCount={feedback.streakCount}
         streakMultiplier={feedback.streakMultiplier}
         onAdvance={handleAdvance}

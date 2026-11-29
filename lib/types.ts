@@ -87,6 +87,7 @@ export interface SubmitFlagResult {
   streak_multiplier?: number;
   new_score?: number;
   next_level?: number;
+  all_participants_finished?: boolean;
   error?: string;
   message?: string;
 }

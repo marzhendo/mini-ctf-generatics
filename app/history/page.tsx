@@ -15,6 +15,7 @@ import {
   Loader2,
   Medal,
   Star,
+  AlertTriangle,
 } from 'lucide-react';
 import { getMatchArchives } from '@/app/actions/matchArchives';
 import { MatchArchive } from '@/lib/types';
@@ -32,6 +33,7 @@ function escapeCsvCell(val: string | number | boolean): string {
 export default function HistoryHallOfFamePage() {
   const [archives, setArchives] = useState<MatchArchive[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [migrationPending, setMigrationPending] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -39,6 +41,7 @@ export default function HistoryHallOfFamePage() {
       const res = await getMatchArchives();
       if (res.success) {
         setArchives(res.archives);
+        setMigrationPending(Boolean(res.migrationPending));
       }
       setIsLoading(false);
     }
@@ -156,6 +159,17 @@ export default function HistoryHallOfFamePage() {
             Rekaman permanen Juara 1, 2, dan 3 beserta klasemen peserta dari setiap sesi acara Mini CTF Generatics untuk dokumentasi organisasi dan divisi HCCB (PSDM).
           </p>
         </section>
+
+        {migrationPending && (
+          <div className="p-4 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <strong className="font-bold text-amber-300">Migrasi Database Belum Dijalankan:</strong>{' '}
+              Tabel <code className="font-mono text-amber-100">match_archives</code> belum tersedia di Supabase. Jalankan file SQL{' '}
+              <code className="font-mono text-amber-100">supabase/migrations/20261128000001_chibi_avatars_and_archives.sql</code> di SQL Editor Supabase agar arsip pemenang tersimpan permanen.
+            </div>
+          </div>
+        )}
 
         {isLoading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">

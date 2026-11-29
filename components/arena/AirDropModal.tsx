@@ -121,7 +121,11 @@ export function AirDropModal({
 
   const handleDeploy = async () => {
     if (isDeploying || deployRef.current) return;
-    if (isOffensive && !selectedTargetId && rivals.length > 0) {
+    if (isOffensive && rivals.length === 0) {
+      setErrorMsg('Belum ada peserta lawan yang bisa ditarget. Pilih kartu Poin 2x Lipat untuk dirimu sendiri.');
+      return;
+    }
+    if (isOffensive && !selectedTargetId) {
       setErrorMsg('Pilih salah satu peserta lawan sebagai target.');
       return;
     }

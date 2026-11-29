@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Calendar,
   Users,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   getMatchArchives,
@@ -47,6 +48,7 @@ const createEmptyStanding = (rank: number): ArchivedStanding => ({
 export function AdminArchivesPanel({ onNotify }: AdminArchivesPanelProps) {
   const [archives, setArchives] = useState<MatchArchive[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [migrationPending, setMigrationPending] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -65,6 +67,7 @@ export function AdminArchivesPanel({ onNotify }: AdminArchivesPanelProps) {
     const res = await getMatchArchives();
     if (res.success) {
       setArchives(res.archives);
+      setMigrationPending(Boolean(res.migrationPending));
     }
     setIsLoading(false);
   }, []);
@@ -193,6 +196,16 @@ export function AdminArchivesPanel({ onNotify }: AdminArchivesPanelProps) {
           </button>
         </div>
       </div>
+
+      {migrationPending && (
+        <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <strong className="font-bold text-amber-300">Tabel arsip belum ada di Supabase:</strong> Jalankan{' '}
+            <code className="font-mono text-amber-100">supabase/migrations/20261128000001_chibi_avatars_and_archives.sql</code> di SQL Editor Supabase agar arsip otomatis dan manual bisa disimpan.
+          </div>
+        </div>
+      )}
 
       {/* Archive List */}
       {isLoading ? (
